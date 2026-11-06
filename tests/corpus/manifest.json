@@ -75627,6 +75627,12 @@
     {"id": "m3fmt_mixed_range_key_invalid", "category": "expression_rejection", "path": "cases/m3fmt_mixed_range_key_invalid", "mode": "check", "compile_exit": 1, "flags": ["-thread-count:1"], "diagnostic_contains": "Expected a constant integer as an array field"},
     {"id": "m3fmt_mixed_range_key_invalid_wrapped", "category": "expression_rejection", "path": "cases/m3fmt_mixed_range_key_invalid_wrapped", "mode": "check", "compile_exit": 1, "flags": ["-thread-count:1"], "diagnostic_contains": "Expected a constant integer as an array field"},
     {"id": "m3fmt_mixed_range_key_outer", "category": "expression_rejection", "path": "cases/m3fmt_mixed_range_key_outer", "mode": "check", "compile_exit": 1, "flags": ["-thread-count:1"], "diagnostic_contains": "Expected a constant integer as an array field"},
-    {"id": "m3fmt_mixed_range_key_outer_wrapped", "category": "expression_rejection", "path": "cases/m3fmt_mixed_range_key_outer_wrapped", "mode": "check", "compile_exit": 1, "flags": ["-thread-count:1"], "diagnostic_contains": "Expected a constant integer as an array field"}
+    {"id": "m3fmt_mixed_range_key_outer_wrapped", "category": "expression_rejection", "path": "cases/m3fmt_mixed_range_key_outer_wrapped", "mode": "check", "compile_exit": 1, "flags": ["-thread-count:1"], "diagnostic_contains": "Expected a constant integer as an array field"},
+    {"id": "m3fmt_enum_prior", "category": "checker_expressions", "path": "cases/m3fmt_enum_prior", "mode": "check", "compile_exit": 0, "flags": ["-thread-count:1"]},
+    {"id": "m3fmt_enum_prior_wrapped", "category": "checker_expressions", "path": "cases/m3fmt_enum_prior_wrapped", "mode": "check", "compile_exit": 0, "flags": ["-thread-count:1"]},
+    {"id": "m3fmt_enum_forward", "category": "expression_rejection", "path": "cases/m3fmt_enum_forward", "mode": "check", "compile_exit": 1, "flags": ["-thread-count:1"], "diagnostic_contains": "Undeclared name: B"},
+    {"id": "m3fmt_enum_forward_wrapped", "category": "expression_rejection", "path": "cases/m3fmt_enum_forward_wrapped", "mode": "check", "compile_exit": 1, "flags": ["-thread-count:1"], "diagnostic_contains": "Undeclared name: B"},
+    {"id": "m3fmt_enum_other", "category": "expression_rejection", "path": "cases/m3fmt_enum_other", "mode": "check", "compile_exit": 1, "flags": ["-thread-count:1"], "diagnostic_contains": "in enumeration"},
+    {"id": "m3fmt_enum_other_wrapped", "category": "expression_rejection", "path": "cases/m3fmt_enum_other_wrapped", "mode": "check", "compile_exit": 1, "flags": ["-thread-count:1"], "diagnostic_contains": "in enumeration"}
   ]
 }

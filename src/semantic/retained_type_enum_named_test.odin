@@ -145,8 +145,12 @@ retained_enum_members_shadow_outer_values :: proc(t: ^testing.T) {
 	}
 	report: Uncovered_Report
 	_, resolve_error := retained_resolve_type(input, &report)
-	testing.expect_value(t, resolve_error, Error.Uncovered_Construct)
-	testing.expect_value(t, (^Artifact_Data)(artifact).types[int(owner) - 1].elem_a, Type_ID(0))
+	if !testing.expect_value(t, resolve_error, Error.None) {return}
+	member, member_error := retained_enum_member(artifact, owner, "B")
+	if !testing.expect_value(t, member_error, Error.None) {return}
+	value, value_error := retained_enum_member_exact(checker, owner, member)
+	if !testing.expect_value(t, value_error, Error.None) {return}
+	testing.expect_value(t, data.values[int(value) - 1].value.components[0].text, "0")
 }
 
 @(test)

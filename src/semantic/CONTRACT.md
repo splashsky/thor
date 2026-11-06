@@ -953,8 +953,11 @@ element-count-limit diagnostic. These errors recover the matrix with the
 written dimensions and a proven valid element; that matrix is not a proven
 valid type. Missing diagnostic storage, unrenderable dimensions, counts not
 proven valid by the array-count check and invalid elements remain uncovered.
-Source enum blanks advance the exact next value and ordinal but are not scope
-members. Internally constructed enum fields can explicitly retain their names,
+During enum construction, ordinary lookup can resolve an earlier field in the
+enum's own member scope to its exact value and incomplete enum identity. That
+identity is usable only inside the initializer; forward names and other enum
+types remain subject to ordinary lookup and assignment rules. Source enum blanks
+advance the exact next value and ordinal but are not scope members. Internally constructed enum fields can explicitly retain their names,
 including `_`, as members; this distinction comes from the declaration data,
 not the spelling of a source field. Blank selector names remain unresolved.
 Bit-field resolution diagnoses a proven invalid backing before examining its

@@ -65,7 +65,7 @@ retained_enum_fields :: proc(input: Retained_Check_Input, fields: syntax.Node_ID
 			expression_input.expected_type = 0
 			operand, operand_error := check_retained_expression(expression_input, report)
 			if operand_error != .None {return 0, operand_error}
-			allowed, allowed_error := retained_enum_operand_allowed(checker.artifact, operand, base)
+			allowed, allowed_error := retained_enum_operand_allowed(checker.artifact, operand, base, enum_type)
 			if allowed_error != .None {return 0, allowed_error}
 			if !allowed {return 0, retained_uncovered_node(expression_input, report)}
 			if operand.exact == 0 || u64(operand.exact) > u64(len(checker.values)) {return 0, .Invalid_Constant}
@@ -111,8 +111,9 @@ retained_enum_complete_named :: proc(artifact: Artifact, enum_type, owner: Type_
 }
 
 @(private="package", require_results)
-retained_enum_operand_allowed :: proc(artifact: Artifact, operand: Retained_Operand, base: Type_ID) -> (bool, Error) {
+retained_enum_operand_allowed :: proc(artifact: Artifact, operand: Retained_Operand, base, enum_type: Type_ID) -> (bool, Error) {
 	if operand.mode != .Constant || operand.type == 0 {return false, .None}
+	if operand.type == enum_type {return true, .None}
 	info, error := type_info(artifact, operand.type)
 	if error != .None {return false, error}
 	if info.kind == .Basic && info.basic.untyped != .Invalid {

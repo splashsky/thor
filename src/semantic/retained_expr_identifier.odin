@@ -157,6 +157,17 @@ retained_expr_identifier_internal :: proc(input: Retained_Check_Input, report: ^
 		}
 		if binding_error != .Unresolved {return {}, binding_error}
 	}
+	if kind == .Constant {
+		member, pending, pending_error := retained_pending_enum_member(input.checker, symbol)
+		if pending_error != .None {return {}, pending_error}
+		if pending {
+			if dependency_error := retained_reference_dependency(input, symbol, node.span); dependency_error != .None {
+				return {}, dependency_error
+			}
+			member.provenance = {input.node, node.span}
+			return member, .None
+		}
+	}
 	if kind == .Type_Name {
 		type, type_error := retained_resolve_type(input, report)
 		if type_error != .None {return {}, type_error}

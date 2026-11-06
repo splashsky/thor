@@ -225,7 +225,7 @@ retained_enum_member :: proc(artifact: Artifact, enum_type: Type_ID, name: strin
 }
 
 @(private="package", require_results)
-retained_enum_member_exact :: proc(checker: Retained_Checker, enum_type: Type_ID, symbol: Symbol_ID) -> (Exact_ID, Error) {
+retained_enum_member_exact :: proc(checker: Retained_Checker, enum_type: Type_ID, symbol: Symbol_ID, allow_incomplete := false) -> (Exact_ID, Error) {
 	if checker == nil {return 0, .Invalid_Value}
 	data := (^Retained_Checker_Data)(checker)
 	artifact, artifact_error := artifact_data(data.artifact)
@@ -233,7 +233,7 @@ retained_enum_member_exact :: proc(checker: Retained_Checker, enum_type: Type_ID
 	underlying, valid := retained_enum_underlying(artifact, enum_type)
 	if !valid {return 0, .Invalid_Type}
 	info := artifact.types[int(underlying) - 1]
-	if info.kind != .Enum || !info.retained_enum || !info.enum_complete {return 0, .Invalid_Kind}
+	if info.kind != .Enum || !info.retained_enum || !info.enum_complete && !allow_incomplete {return 0, .Invalid_Kind}
 	for row in artifact.enum_values {
 		if row.owner != underlying || row.symbol != symbol {continue}
 		if row.value == 0 || u64(row.value) > u64(len(artifact.constants)) {return 0, .Dangling_Reference}
@@ -246,4 +246,28 @@ retained_enum_member_exact :: proc(checker: Retained_Checker, enum_type: Type_ID
 		return retained_store_exact(data, symbol, value)
 	}
 	return 0, .Invalid_Symbol
+}
+
+@(private="package", require_results)
+retained_pending_enum_member :: proc(checker: Retained_Checker, symbol: Symbol_ID) -> (Retained_Operand, bool, Error) {
+	data := (^Retained_Checker_Data)(checker)
+	artifact, artifact_error := artifact_data(data.artifact)
+	if artifact_error != .None {return {}, false, artifact_error}
+	if symbol == 0 || u64(symbol) > u64(len(artifact.symbols)) {return {}, false, .Invalid_Symbol}
+	member := artifact.symbols[int(symbol) - 1]
+	if member.kind != .Constant || member.type == 0 || u64(member.type) > u64(len(artifact.types)) {return {}, false, .None}
+	info := artifact.types[int(member.type) - 1]
+	if info.kind != .Enum || !info.retained_enum || info.enum_complete || member.scope != info.members {
+		return {}, false, .None
+	}
+	for row in artifact.enum_values {
+		if row.symbol != symbol || row.owner != member.type {continue}
+		if row.value == 0 || u64(row.value) > u64(len(artifact.constants)) {return {}, false, .Invalid_Value}
+		constant := artifact.constants[int(row.value) - 1]
+		if constant.type != row.owner || constant.kind != .Integer {return {}, false, .Invalid_Value}
+		exact, exact_error := retained_enum_member_exact(checker, row.owner, symbol, true)
+		if exact_error != .None {return {}, false, exact_error}
+		return {mode = .Constant, type = row.owner, symbol = symbol, exact = exact}, true, .None
+	}
+	return {}, false, .None
 }
