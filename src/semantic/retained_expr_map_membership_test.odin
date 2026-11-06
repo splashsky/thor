@@ -9,11 +9,14 @@ import "core:testing"
 // Reference: m3runtime_map_membership and m3runtime_map_membership_invalid.
 @(test)
 retained_map_membership_checks_key_and_keeps_helpers :: proc(t: ^testing.T) {
-	for example in ([?]struct {pointer, invalid, use_dynamic, bedrock, missing, invert, enum_key, set: bool}{
+	for example in ([?]struct {pointer, invalid, use_dynamic, bedrock, missing, invert, enum_key, set, enum_source, same_repr, source_constant: bool}{
 		{}, {pointer = true}, {invalid = true}, {use_dynamic = true}, {bedrock = true}, {missing = true},
 		{invert = true}, {invert = true, invalid = true},
 		{enum_key = true, invalid = true}, {enum_key = true, invalid = true, invert = true},
 		{enum_key = true, invalid = true, set = true}, {enum_key = true, invalid = true, set = true, invert = true},
+		{enum_key = true, invalid = true, enum_source = true, same_repr = true},
+		{enum_key = true, invalid = true, enum_source = true, set = true, invert = true},
+		{enum_key = true, invalid = true, enum_source = true, same_repr = true, source_constant = true},
 	}) {
 		spelling := "x not_in s" if example.invert else "x in s"
 		op_end: u64 = 8 if example.invert else 4
@@ -63,8 +66,25 @@ retained_map_membership_checks_key_and_keeps_helpers :: proc(t: ^testing.T) {
 		if example.pointer {mapping, _ = artifact_pointer(artifact, mapping)}
 		key_type := integer
 		if example.invalid && !example.enum_key {key_type, _ = retained_typed_basic(artifact, .F64)}
+		if example.enum_source {
+			members, _ := artifact_scope(artifact, scope, .Block)
+			backing := integer
+			if !example.same_repr {backing, _ = retained_typed_basic(artifact, .I8)}
+			enum_type, _ := retained_enum_type(artifact, members, backing, description)
+			key_type, _ = artifact_distinct(artifact, enum_type)
+			_, _ = artifact_symbol(artifact, "F", scope, .Type_Name, key_type, false, {})
+			_, add_error := retained_enum_add(artifact, enum_type, key_type, "A", exact_test_int("0"), false, {}, description, context.allocator)
+			testing.expect_value(t, add_error, Error.None)
+			testing.expect_value(t, retained_enum_finish(artifact, enum_type), Error.None)
+		}
 		data := (^Retained_Checker_Data)(checker)
-		_, _ = retained_universe_add(data, "x", .Variable, {mode = .Variable, type = key_type})
+		key_operand := Retained_Operand{mode = .Variable, type = key_type}
+		key_kind := Symbol_Kind.Variable
+		if example.source_constant {
+			key_kind, key_operand.mode = .Constant, .Constant
+			key_operand.exact, _ = retained_store_exact(data, 0, exact_test_int("0"))
+		}
+		_, _ = retained_universe_add(data, "x", key_kind, key_operand)
 		_, _ = retained_universe_add(data, "s", .Variable, {mode = .Variable, type = mapping})
 		params, _ := artifact_scope(artifact, runtime, .Block)
 		results, _ := artifact_scope(artifact, runtime, .Block)
@@ -81,8 +101,9 @@ retained_map_membership_checks_key_and_keeps_helpers :: proc(t: ^testing.T) {
 		}
 		owner, _ := artifact_symbol(artifact, "owner", scope, .Procedure, procedure, false, {})
 		messages: [2]diagnostic.Message
+		notes: [2]string
 		text: [256]u8
-		sink := Retained_Diagnostic_Sink{messages = messages[:], text = text[:]}
+		sink := Retained_Diagnostic_Sink{messages = messages[:], notes = notes[:], text = text[:]}
 		input := Retained_Check_Input{
 			checker = checker, tree = tree, scope = scope, node = 2, snapshot = snapshot,
 			description = description, scratch = context.allocator, diagnostics = &sink,
@@ -106,6 +127,14 @@ retained_map_membership_checks_key_and_keeps_helpers :: proc(t: ^testing.T) {
 						if example.set {
 							message = "Cannot assign value 'x' of type 'int' to 'E' in bit_set 'not_in'" if example.invert else
 							          "Cannot assign value 'x' of type 'int' to 'E' in bit_set 'in'"
+						}
+						if example.enum_source {
+							message = "Cannot assign value 'x' of type 'F' to 'E' in map 'in'"
+							if example.set {message = "Cannot assign value 'x' of type 'F' to 'E' in bit_set 'not_in'"}
+							testing.expect_value(t, len(messages[0].notes), 1 if example.same_repr else 0)
+							if example.same_repr && len(messages[0].notes) == 1 {
+								testing.expect_value(t, messages[0].notes[0], "\tSuggestion: The expression may be directly casted to type E")
+							}
 						}
 					}
 					testing.expect_value(t, messages[0].message, message)

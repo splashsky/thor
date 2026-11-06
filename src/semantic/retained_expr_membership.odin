@@ -9,12 +9,30 @@ retained_membership_assign_key :: proc(input: Retained_Check_Input, report: ^Unc
 	checker := (^Retained_Checker_Data)(input.checker)
 	is_enum, enum_error := retained_complete_enum_operand(checker.artifact, {mode = .Value, type = destination})
 	if enum_error != .None {return {}, enum_error}
-	if is_enum && (operand.mode == .Value || operand.mode == .Variable) {
-		basic, basic_error := retained_underlying_basic(checker.artifact, operand.type)
-		if basic_error != .None && basic_error != .Invalid_Kind {return {}, basic_error}
-		class, class_error := retained_value_class(checker.artifact, operand.type)
-		if class_error != .None && class_error != .Invalid_Kind {return {}, class_error}
-		if basic_error == .None && class_error == .None && basic.typed != .Invalid && class == .Integer {
+	if is_enum && (operand.mode == .Constant || operand.mode == .Value || operand.mode == .Variable) {
+		source_enum, source_error := retained_complete_enum_operand(checker.artifact, operand)
+		if source_error != .None {return {}, source_error}
+		mismatch, suggestion := false, false
+		if source_enum {
+			equal, equal_error := types_equal(checker.artifact, operand.type, destination)
+			if equal_error != .None {return {}, equal_error}
+			if !equal {
+				mismatch = true
+				from_base, from_error := retained_underlying_type(checker.artifact, operand.type)
+				to_base, to_error := retained_underlying_type(checker.artifact, destination)
+				if from_error != .None {return {}, from_error}
+				if to_error != .None {return {}, to_error}
+				suggestion, equal_error = types_equal(checker.artifact, from_base, to_base)
+				if equal_error != .None {return {}, equal_error}
+			}
+		} else if operand.mode == .Value || operand.mode == .Variable {
+			basic, basic_error := retained_underlying_basic(checker.artifact, operand.type)
+			if basic_error != .None && basic_error != .Invalid_Kind {return {}, basic_error}
+			class, class_error := retained_value_class(checker.artifact, operand.type)
+			if class_error != .None && class_error != .Invalid_Kind {return {}, class_error}
+			mismatch = basic_error == .None && class_error == .None && basic.typed != .Invalid && class == .Integer
+		}
+		if mismatch {
 			if input.diagnostics == nil {return retained_expr_uncovered(input, report)}
 			expression, node_error := syntax.node(input.tree, operand.provenance.id)
 			if node_error != .None || expression.span != operand.provenance.span ||
@@ -39,8 +57,20 @@ retained_membership_assign_key :: proc(input: Retained_Check_Input, report: ^Unc
 			for part in ([?]string{"Cannot assign value '", spelling, "' of type '", from, "' to '", to, "' in ", context_name}) {
 				if append_error := retained_typeid_append(&message, part); append_error != .None {return {}, append_error}
 			}
+			notes: [1]string
+			note_count := 0
+			if suggestion {
+				prefix := "\tSuggestion: The expression may be directly casted to type "
+				if len(to) > max(int) - len(prefix) {return {}, .Too_Large}
+				note := make([]u8, len(prefix) + len(to), scratch)
+				if note == nil {return {}, .Allocation_Failed}
+				copy(note, prefix)
+				copy(note[len(prefix):], to)
+				notes[0], note_count = string(note), 1
+			}
 			if record_error := retained_record_diagnostic(input.diagnostics, diagnostic.Message{
 				code = "SEM_NAMED_ASSIGNMENT", severity = .Error, primary = expression.span, message = string(message[:]),
+				notes = notes[:note_count],
 			}); record_error != .None {return {}, record_error}
 			return {mode = .Invalid, provenance = operand.provenance}, .None
 		}
