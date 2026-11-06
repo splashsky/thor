@@ -6715,8 +6715,8 @@ compared after conversion. Duplicates with renderable simple spellings diagnose 
 the unparenthesized repeated expression and label the first equal case;
 unrenderable duplicates, incompatible case assignments and unsupported comparisons
 fail closed instead of silently accepting them.
-Subsequent defaults diagnose over the complete case clause and label the first
-default's `case` token.
+Subsequent defaults with a body diagnose over the complete case clause;
+empty defaults use the `case` token. Both label the first default's token.
 Vet/style options and file tags must be known. A `#partial` value switch over
 a complete retained enum checks cases using that enum as their expected type.
 A non-partial enum switch checks constant-case coverage, with equal-valued

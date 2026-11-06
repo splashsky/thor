@@ -151,7 +151,7 @@ retained_stmt_switch :: proc(input: Retained_Check_Input, report: ^Uncovered_Rep
 	first_default: source.Span
 	for clause, clause_error := syntax.first_child(input.tree, body); clause != 0; {
 		if clause_error != .None {return .Invalid_Value}
-		cases, _, roles_error := retained_stmt_switch_clause(input.tree, clause)
+		cases, statements, roles_error := retained_stmt_switch_clause(input.tree, clause)
 		if roles_error != .None {return roles_error}
 		if cases == 0 {
 			case_operator, case_operator_error := syntax.first_child(input.tree, clause)
@@ -160,11 +160,15 @@ retained_stmt_switch :: proc(input: Retained_Check_Input, report: ^Uncovered_Rep
 			if operator_node_error != .None {return .Invalid_Value}
 			if have_default {
 				if input.diagnostics == nil {return retained_uncovered_node(input, report)}
-				clause_node, clause_node_error := syntax.node(input.tree, clause)
-				if clause_node_error != .None {return .Invalid_Value}
+				span := operator_node.span
+				if statements != 0 {
+					clause_node, clause_node_error := syntax.node(input.tree, clause)
+					if clause_node_error != .None {return .Invalid_Value}
+					span = clause_node.span
+				}
 				labels := [1]diagnostic.Label{{first_default, "first"}}
 				if record_error := retained_record_diagnostic(input.diagnostics, diagnostic.Message{
-					code = "SEM021", severity = .Error, primary = clause_node.span,
+					code = "SEM021", severity = .Error, primary = span,
 					message = "multiple default clauses", labels = labels[:],
 				}); record_error != .None {return record_error}
 			} else {

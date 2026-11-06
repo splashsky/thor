@@ -835,7 +835,9 @@ retained_procedure_body_dispatches_general_statements :: proc(t: ^testing.T) {
 					}
 				}
 				testing.expect_value(t, messages[0].primary.start, u64(42))
+				testing.expect_value(t, messages[0].primary.end, u64(46))
 				testing.expect_value(t, messages[1].primary.start, u64(48))
+				testing.expect_value(t, messages[1].primary.end, u64(52))
 			}
 			if example.message == "Duplicate case '1'" {
 				testing.expect_value(t, messages[1].message, "Duplicate case '+1'")

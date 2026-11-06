@@ -175,9 +175,10 @@ given where a case exists.
   (`m3stmt_local_static_conditional`, `m3stmt_local_static_when_constant`
   and their wrapped variants).
 - A repeated `default` is diagnosed at each later case, citing the first.
-- A repeated default's primary span covers its entire case clause; the first
-  case remains the cited location (`m3ledger_duplicate_default` and
-  `_wrapped`).
+- A repeated default's primary span covers its entire case clause when it has
+  a body, otherwise the `case` token; the first case remains the cited
+  location (`m3ledger_duplicate_default`, `m3ledger_duplicate_empty`, and
+  their wrapped variants).
 - Termination skips checked local constants after a return using their
   associated control and block scopes (`m3ledger_return_constant`,
   `m3ledger_branch_constants`, and their wrapped variants).
