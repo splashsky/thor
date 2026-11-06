@@ -1,6 +1,52 @@
 package semantic
 
+import "../diagnostic"
 import "../syntax"
+import "core:mem"
+
+@(private="package")
+retained_membership_assign_key :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, operand: Retained_Operand, destination: Type_ID, context_name: string) -> (Retained_Operand, Error) {
+	checker := (^Retained_Checker_Data)(input.checker)
+	is_enum, enum_error := retained_complete_enum_operand(checker.artifact, {mode = .Value, type = destination})
+	if enum_error != .None {return {}, enum_error}
+	if is_enum && (operand.mode == .Value || operand.mode == .Variable) {
+		basic, basic_error := retained_underlying_basic(checker.artifact, operand.type)
+		if basic_error != .None && basic_error != .Invalid_Kind {return {}, basic_error}
+		class, class_error := retained_value_class(checker.artifact, operand.type)
+		if class_error != .None && class_error != .Invalid_Kind {return {}, class_error}
+		if basic_error == .None && class_error == .None && basic.typed != .Invalid && class == .Integer {
+			if input.diagnostics == nil {return retained_expr_uncovered(input, report)}
+			expression, node_error := syntax.node(input.tree, operand.provenance.id)
+			if node_error != .None || expression.span != operand.provenance.span ||
+			   expression.span.end < expression.span.start ||
+			   expression.span.end - expression.span.start > u64((max(int) - 64) / 4) {
+				return {}, .Invalid_Value
+			}
+			arena: mem.Dynamic_Arena
+			mem.dynamic_arena_init(&arena, input.scratch, input.scratch)
+			defer mem.dynamic_arena_destroy(&arena)
+			scratch := mem.dynamic_arena_allocator(&arena)
+			buffer := make([]u8, int(expression.span.end - expression.span.start) * 4 + 64, scratch)
+			if buffer == nil {return {}, .Allocation_Failed}
+			spelling, spelling_error := retained_expression_diagnostic_text(input, operand.provenance.id, buffer)
+			if spelling_error == .Invalid_Kind || spelling_error == .Too_Small {return retained_expr_uncovered(input, report)}
+			if spelling_error != .None {return {}, spelling_error}
+			from, from_ok := render_deref_type(checker.artifact, operand.type, input.description, scratch)
+			to, to_ok := render_deref_type(checker.artifact, destination, input.description, scratch)
+			if !from_ok || !to_ok || from == to {return retained_expr_uncovered(input, report)}
+			message, allocation_error := make([dynamic]u8, 0, 64, scratch)
+			if allocation_error != nil {return {}, .Allocation_Failed}
+			for part in ([?]string{"Cannot assign value '", spelling, "' of type '", from, "' to '", to, "' in ", context_name}) {
+				if append_error := retained_typeid_append(&message, part); append_error != .None {return {}, append_error}
+			}
+			if record_error := retained_record_diagnostic(input.diagnostics, diagnostic.Message{
+				code = "SEM_NAMED_ASSIGNMENT", severity = .Error, primary = expression.span, message = string(message[:]),
+			}); record_error != .None {return {}, record_error}
+			return {mode = .Invalid, provenance = operand.provenance}, .None
+		}
+	}
+	return retained_check_assignment(input, operand, destination, context_name, false, report)
+}
 
 @(private="package")
 retained_membership :: proc(
@@ -42,7 +88,7 @@ retained_membership :: proc(
 			return retained_expr_uncovered(input, report)
 		}
 		context_name := "map 'not_in'" if invert else "map 'in'"
-		left, error = retained_check_assignment(nested, left, set.elem_a, context_name, false, report)
+		left, error = retained_membership_assign_key(nested, report, left, set.elem_a, context_name)
 		if error != .None {return {}, error}
 		if !input.options.bedrock {
 			helpers := [2]Retained_Runtime_Entity{.Map_Desired_Position, .Map_Probe_Distance}
@@ -72,7 +118,7 @@ retained_membership :: proc(
 		return retained_expr_uncovered(input, report)
 	}
 	context_name := "bit_set 'not_in'" if invert else "bit_set 'in'"
-	left, error = retained_check_assignment(nested, left, set.elem_a, context_name, false, report)
+	left, error = retained_membership_assign_key(nested, report, left, set.elem_a, context_name)
 	if error != .None {return {}, error}
 	if left.mode == .Invalid {return {mode = .Invalid, provenance = {input.node, node.span}}, .None}
 	if right.mode != .Constant || left.mode != .Constant {

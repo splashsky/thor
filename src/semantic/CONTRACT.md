@@ -3176,7 +3176,11 @@ checked and assigned against its key type, returning a nonconstant untyped
 boolean. Map membership records the selected inline or dynamic runtime helper
 dependencies, except in bedrock mode; missing helpers and unrepresented key
 conversions fail closed. Invalid key assignment uses the map-specific
-`in`/`not_in` context. The checker borrows input and operand
+`in`/`not_in` context. A runtime typed integer used as a key for a complete
+enum-element set or enum-key map records the assignment error with nominal
+type spelling when both spellings and the expression can be rendered;
+ambiguous spellings and other unrepresented conversions fail closed.
+The checker borrows input and operand
 storage for the call, uses the supplied scratch allocator for integer
 arithmetic, and stores folded booleans in checker-owned exact storage; allocation
 and handle failures propagate. It is deterministic with cancellation between

@@ -1,5 +1,7 @@
 {
   "cases": [
+    {"id": "m3runtime_enum_key_invalid", "category": "expression_rejection", "path": "cases/m3runtime_enum_key_invalid", "mode": "check", "compile_exit": 1, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"], "diagnostic_contains": "Cannot assign value"},
+    {"id": "m3runtime_enum_key_invalid_wrapped", "category": "expression_rejection", "path": "cases/m3runtime_enum_key_invalid_wrapped", "mode": "check", "compile_exit": 1, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"], "diagnostic_contains": "Cannot assign value"},
     {"id": "m3runtime_map_membership", "category": "checker_statements", "path": "cases/m3runtime_map_membership", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]},
     {"id": "m3runtime_map_membership_wrapped", "category": "checker_statements", "path": "cases/m3runtime_map_membership_wrapped", "mode": "check", "compile_exit": 0, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"]},
     {"id": "m3runtime_map_membership_invalid", "category": "expression_rejection", "path": "cases/m3runtime_map_membership_invalid", "mode": "check", "compile_exit": 1, "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"], "diagnostic_contains": "Cannot assign value"},

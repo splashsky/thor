@@ -9,9 +9,11 @@ import "core:testing"
 // Reference: m3runtime_map_membership and m3runtime_map_membership_invalid.
 @(test)
 retained_map_membership_checks_key_and_keeps_helpers :: proc(t: ^testing.T) {
-	for example in ([?]struct {pointer, invalid, use_dynamic, bedrock, missing, invert: bool}{
+	for example in ([?]struct {pointer, invalid, use_dynamic, bedrock, missing, invert, enum_key, set: bool}{
 		{}, {pointer = true}, {invalid = true}, {use_dynamic = true}, {bedrock = true}, {missing = true},
 		{invert = true}, {invert = true, invalid = true},
+		{enum_key = true, invalid = true}, {enum_key = true, invalid = true, invert = true},
+		{enum_key = true, invalid = true, set = true}, {enum_key = true, invalid = true, set = true, invert = true},
 	}) {
 		spelling := "x not_in s" if example.invert else "x in s"
 		op_end: u64 = 8 if example.invert else 4
@@ -42,10 +44,25 @@ retained_map_membership_checks_key_and_keeps_helpers :: proc(t: ^testing.T) {
 		testing.expect_value(t, retained_initialize_universe(checker, universe, description, {}), Error.None)
 		integer, _ := retained_typed_basic(artifact, .Int)
 		value_type, _ := retained_typed_basic(artifact, .String)
-		mapping, _ := artifact_map(artifact, integer, value_type)
+		key_target := integer
+		if example.enum_key {
+			members, _ := artifact_scope(artifact, scope, .Block)
+			enum_type, _ := retained_enum_type(artifact, members, integer, description)
+			key_target, _ = artifact_distinct(artifact, enum_type)
+			_, _ = artifact_symbol(artifact, "E", scope, .Type_Name, key_target, false, {})
+			_, add_error := retained_enum_add(artifact, enum_type, key_target, "A", exact_test_int("0"), false, {}, description, context.allocator)
+			testing.expect_value(t, add_error, Error.None)
+			testing.expect_value(t, retained_enum_finish(artifact, enum_type), Error.None)
+		}
+		mapping: Type_ID
+		if example.set {
+			mapping, _ = retained_enum_bit_set(artifact, key_target, 0, description, context.allocator)
+		} else {
+			mapping, _ = artifact_map(artifact, key_target, value_type)
+		}
 		if example.pointer {mapping, _ = artifact_pointer(artifact, mapping)}
 		key_type := integer
-		if example.invalid {key_type, _ = retained_typed_basic(artifact, .F64)}
+		if example.invalid && !example.enum_key {key_type, _ = retained_typed_basic(artifact, .F64)}
 		data := (^Retained_Checker_Data)(checker)
 		_, _ = retained_universe_add(data, "x", .Variable, {mode = .Variable, type = key_type})
 		_, _ = retained_universe_add(data, "s", .Variable, {mode = .Variable, type = mapping})
@@ -54,7 +71,7 @@ retained_map_membership_checks_key_and_keeps_helpers :: proc(t: ^testing.T) {
 		procedure, _ := retained_proc_type(artifact, params, results, "contextless")
 		helpers: [2]Symbol_ID
 		helper_count := 0
-		if !example.bedrock && !example.missing {
+		if !example.bedrock && !example.missing && !example.set {
 			names := [2]string{"map_desired_position", "map_probe_distance"}
 			helper_count = 2
 			if example.use_dynamic {names[0], helper_count = "__dynamic_map_get", 1}
@@ -83,6 +100,14 @@ retained_map_membership_checks_key_and_keeps_helpers :: proc(t: ^testing.T) {
 					testing.expect_value(t, messages[0].primary, nodes[2].span)
 					message := "Cannot assign value 'x' of type 'f64' to 'int' in map 'not_in'" if example.invert else
 					           "Cannot assign value 'x' of type 'f64' to 'int' in map 'in'"
+					if example.enum_key {
+						message = "Cannot assign value 'x' of type 'int' to 'E' in map 'not_in'" if example.invert else
+						          "Cannot assign value 'x' of type 'int' to 'E' in map 'in'"
+						if example.set {
+							message = "Cannot assign value 'x' of type 'int' to 'E' in bit_set 'not_in'" if example.invert else
+							          "Cannot assign value 'x' of type 'int' to 'E' in bit_set 'in'"
+						}
+					}
 					testing.expect_value(t, messages[0].message, message)
 				}
 			} else {
