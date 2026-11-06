@@ -6352,8 +6352,10 @@ bodies are queued; they are compile-time declarations, not executable
 statements. Unproved recursive or mutually dependent signatures remain uncovered.
 Attributed local procedure declarations are collected through their wrapper
 and checked before use. `cold` accepts an omitted value or a proven constant
-boolean; its policy is owned by the checker, copied to trial checkers and
-rolled back with trial state. Unsupported or unproved attributes remain
+boolean; a proven non-boolean constant records the reference diagnostic at the
+attribute and leaves the policy disabled. Without a diagnostic sink, that
+case remains uncovered. Its policy is owned by the checker, copied to trial
+checkers and rolled back with trial state. Unsupported or unproved attributes remain
 uncovered. Attribute expression checking accepts both retained file and local
 attribute value representations.
 

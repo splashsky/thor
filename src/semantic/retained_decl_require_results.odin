@@ -169,8 +169,19 @@ retained_procedure_attributes :: proc(input: Retained_Check_Input, declaration: 
 				if present {
 					data := (^Retained_Checker_Data)(input.checker)
 					checked := data.values[int(exact) - 1].value
-					if checked.kind != .Bool {return false, retained_uncovered_node(input, report)}
-					if !checked.boolean {cold^ = .Disabled}
+					if checked.kind != .Bool {
+						if input.diagnostics == nil {return false, retained_uncovered_node(input, report)}
+						entry, entry_error := syntax.node(input.tree, item)
+						if entry_error != .None {return false, .Invalid_Value}
+						diagnostic_error := retained_record_diagnostic(input.diagnostics, diagnostic.Message{
+							code = "SEM100", severity = .Error, primary = entry.span,
+							message = "Expected a boolean value for 'cold' or no value whatsoever",
+						})
+						if diagnostic_error != .None {return false, diagnostic_error}
+						cold^ = .Disabled
+					} else if !checked.boolean {
+						cold^ = .Disabled
+					}
 				}
 			case "require_target_feature", "enable_target_feature":
 				if features == nil {return false, retained_uncovered_node(input, report)}

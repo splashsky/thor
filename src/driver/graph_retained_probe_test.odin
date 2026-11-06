@@ -4395,6 +4395,13 @@ graph_retained_program_checks_cold_procedures :: proc(t: ^testing.T) {
 		result, error := graph_retained_program(&graph, default_check_description(), context.allocator)
 		testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
 		testing.expectf(t, result.stage == example.stage, "%s: stage %v, first %v at %v", example.path, result.stage, result.first_kind, result.first)
+		if example.path == "/retained-cold-invalid" {
+			testing.expect_value(t, result.first.start, u64(44))
+			testing.expect_value(t, result.first.end, u64(50))
+		} else if example.path == "/retained-cold-invalid-wrapped" {
+			testing.expect_value(t, result.first.start, u64(45))
+			testing.expect_value(t, result.first.end, u64(53))
+		}
 	}
 }
 
