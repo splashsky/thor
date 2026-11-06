@@ -2,6 +2,18 @@ package semantic
 
 import "../source"
 import "../syntax"
+import "core:mem"
+
+@(private="package", require_results)
+retained_literal_grow_buffer :: proc(buffer: ^[]u8, limit: int, scratch: mem.Allocator) -> Error {
+	if len(buffer^) >= limit {return .Too_Small}
+	capacity := limit if len(buffer^) > limit / 2 else 2 * len(buffer^)
+	grown := make([]u8, capacity, scratch)
+	if grown == nil {return .Allocation_Failed}
+	delete(buffer^, scratch)
+	buffer^ = grown
+	return .None
+}
 
 @(private="package")
 retained_expr_literal :: proc(input: Retained_Check_Input, report: ^Uncovered_Report) -> (Retained_Operand, Error) {
@@ -55,14 +67,21 @@ retained_literal_exact :: proc(input: Retained_Check_Input, report: ^Uncovered_R
 	   token.span.end < token.span.start || token.span.end > u64(len(view.text)) {
 		return 0, .Invalid_Value
 	}
-	digits := make([]u8, max(1, len(view.text)), input.scratch)
+	digits := make([]u8, max(1, int(token.span.end - token.span.start)), input.scratch)
 	if digits == nil {return 0, .Allocation_Failed}
-	defer delete(digits, input.scratch)
+	defer if digits != nil {delete(digits, input.scratch)}
+	limit := max(1, len(view.text))
 	data := (^Retained_Checker_Data)(input.checker)
 	#partial switch token.kind {
 	case .Integer, .Float, .Imaginary:
 		if input.number_reader.decode == nil {return 0, .Invalid_Value}
 		number, numeric, decode_error := input.number_reader.decode(input.number_reader.user_data, token, digits)
+		for decode_error == .Too_Small && len(digits) < limit {
+			if grow_error := retained_literal_grow_buffer(&digits, limit, input.scratch); grow_error != .None {
+				return 0, grow_error
+			}
+			number, numeric, decode_error = input.number_reader.decode(input.number_reader.user_data, token, digits)
+		}
 		if decode_error != .None {return 0, decode_error}
 		if !numeric {return 0, .Invalid_Value}
 		has_decimal_point := false
@@ -74,7 +93,7 @@ retained_literal_exact :: proc(input: Retained_Check_Input, report: ^Uncovered_R
 			if exponent_error != .None {return 0, exponent_error}
 			if !supported {return 0, retained_uncovered_node(input, report)}
 		}
-		capacity := max(16, len(view.text))
+		capacity := max(16, int(token.span.end - token.span.start))
 		for {
 			output := make([]u8, capacity, input.scratch)
 			if output == nil {return 0, .Allocation_Failed}
@@ -92,6 +111,12 @@ retained_literal_exact :: proc(input: Retained_Check_Input, report: ^Uncovered_R
 	case .Rune, .String, .Raw_String, .Multiline_String, .Multiline_Raw_String:
 		if input.text_reader.decode == nil {return 0, .Invalid_Value}
 		decoded, is_text, decode_error := input.text_reader.decode(input.text_reader.user_data, token, digits)
+		for decode_error == .Too_Small && len(digits) < limit {
+			if grow_error := retained_literal_grow_buffer(&digits, limit, input.scratch); grow_error != .None {
+				return 0, grow_error
+			}
+			decoded, is_text, decode_error = input.text_reader.decode(input.text_reader.user_data, token, digits)
+		}
 		if decode_error != .None {return 0, decode_error}
 		if !is_text || decoded.has_errors || decoded.byte_count < 0 || decoded.byte_count > len(digits) {
 			return 0, .Invalid_Value

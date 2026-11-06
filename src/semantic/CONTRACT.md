@@ -3067,7 +3067,11 @@ the child's operand and contextual input while changing provenance to their
 own node; errors and uncovered child events propagate unchanged. Numeric,
 text, and rune literal expressions produce constant operands with checker-owned
 exact values and artifact-owned untyped identities; contextual hints do not
-by themselves convert the literal. A decoded invalid imaginary magnitude
+by themselves convert the literal. Literal decoding starts with scratch sized
+to the token's byte span; a reader's `Too_Small` retries with larger buffers
+up to the source-snapshot byte length. Exact numeric output grows independently
+when necessary. Scratch is released before returning and allocation failures
+remain errors. A decoded invalid imaginary magnitude
 produces an invalid exact component on its specified axis, preserving the
 reference's non-reflexive comparison behavior. If creating its type fails, a decoded value
 may remain owned by the checker until destruction. An uninitialized literal
