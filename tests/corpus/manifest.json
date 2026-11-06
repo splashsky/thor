@@ -75665,6 +75665,10 @@
     {"id": "m3fmt_group_set_field", "category": "checker_procedures", "path": "cases/m3fmt_group_set_field", "mode": "check", "compile_exit": 0, "flags": ["-thread-count:1"]},
     {"id": "m3fmt_group_set_field_wrapped", "category": "checker_procedures", "path": "cases/m3fmt_group_set_field_wrapped", "mode": "check", "compile_exit": 0, "flags": ["-thread-count:1"]},
     {"id": "m3fmt_group_matrix_field", "category": "checker_procedures", "path": "cases/m3fmt_group_matrix_field", "mode": "check", "compile_exit": 0, "flags": ["-thread-count:1"]},
-    {"id": "m3fmt_group_matrix_field_wrapped", "category": "checker_procedures", "path": "cases/m3fmt_group_matrix_field_wrapped", "mode": "check", "compile_exit": 0, "flags": ["-thread-count:1"]}
+    {"id": "m3fmt_group_matrix_field_wrapped", "category": "checker_procedures", "path": "cases/m3fmt_group_matrix_field_wrapped", "mode": "check", "compile_exit": 0, "flags": ["-thread-count:1"]},
+    {"id": "m3fmt_empty_union_literal", "category": "checker_constants", "path": "cases/m3fmt_empty_union_literal", "mode": "check", "compile_exit": 0, "flags": ["-thread-count:1"]},
+    {"id": "m3fmt_empty_union_literal_wrapped", "category": "checker_constants", "path": "cases/m3fmt_empty_union_literal_wrapped", "mode": "check", "compile_exit": 0, "flags": ["-thread-count:1"]},
+    {"id": "m3fmt_union_literal_nonempty", "category": "expression_rejection", "path": "cases/m3fmt_union_literal_nonempty", "mode": "check", "compile_exit": 1, "flags": ["-thread-count:1"], "diagnostic_contains": "Invalid compound literal type"},
+    {"id": "m3fmt_union_literal_nonempty_wrapped", "category": "expression_rejection", "path": "cases/m3fmt_union_literal_nonempty_wrapped", "mode": "check", "compile_exit": 1, "flags": ["-thread-count:1"], "diagnostic_contains": "Invalid compound literal type"}
   ]
 }

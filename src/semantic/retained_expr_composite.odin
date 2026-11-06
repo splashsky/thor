@@ -177,6 +177,18 @@ retained_expr_composite :: proc(input: Retained_Check_Input, report: ^Uncovered_
 	info, info_error := type_info(data.artifact, base)
 	if info_error != .None {return {}, info_error}
 	is_set := info.kind == .Bit_Set && info.retained_bit_set
+	if info.kind == .Union && info.retained_union {
+		element, element_error := syntax.first_child(input.tree, list)
+		if element_error != .None {return {}, .Invalid_Value}
+		if element != 0 {return retained_expr_uncovered(input, report)}
+		artifact, artifact_error := artifact_data(data.artifact)
+		if artifact_error != .None {return {}, artifact_error}
+		path: [65]Type_ID
+		if !retained_type_proven(artifact, type, &path, 0) {return retained_expr_uncovered(input, report)}
+		exact, store_error := retained_store_exact(data, 0, Exact_Value{kind = .Compound})
+		if store_error != .None {return {}, store_error}
+		return {mode = .Constant, type = type, exact = exact, provenance = {input.node, node.span}}, .None
+	}
 	if info.kind == .Struct {
 		return retained_struct_composite(input, report, node, list, type, base, info)
 	}

@@ -3436,8 +3436,8 @@ not represent compound values remain uncovered. A nonempty short positional arra
 fits in a signed 64-bit integer checks all its elements first; if all are
 covered and a diagnostic sink is supplied, it records the reference count
 error at the literal span and returns an invalid operand. With no sink, it
-remains uncovered. Empty arrays, excess vector elements, other keyed values,
-tuple expansion, assignment failures and other composite forms fail closed.
+remains uncovered. Empty arrays, excess vector elements, other keyed values, tuple expansion,
+assignment failures and other unrepresented composite forms fail closed.
 Explicit type resolution records written type dependencies for the retention
 owner; element checks record their own dependencies. The caller supplies
 contextual type hints and is responsible for dependencies from their written
@@ -3462,6 +3462,11 @@ validated. Out-of-range constants, keyed elements, direct binary `|` elements
 requiring the reference's suggestion, and failed conversions remain uncovered.
 Checking borrows the tree, hint and readers for the call and retains no source
 buffers; child exact conversions use checker-owned values.
+
+An empty composite with a proven union type yields a checker-owned constant
+compound value of that exact type, including tagged, shared-nil, no-nil and
+empty unions. It does not fabricate a nil exact value or establish comparison
+or lowering semantics. Nonempty union composites remain uncovered.
 
 Struct composites with an explicit or contextual proven struct type produce a
 constant compound operand when empty, including for raw unions and empty
