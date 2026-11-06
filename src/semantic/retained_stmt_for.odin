@@ -91,6 +91,11 @@ retained_stmt_for :: proc(input: Retained_Check_Input, report: ^Uncovered_Report
 		part_node, part_node_error = syntax.node(input.tree, part)
 		if part_node_error != .None {return .Invalid_Value}
 		if part_node.kind != .Block_Statement && part_node.kind != .Do_Body {
+			if part_node.kind != .Assignment_Statement {
+				if obligation_error := retained_program_record_obligation(input.checker, "Loop_Post", part_node.span, part_node.kind); obligation_error != .None {
+					return obligation_error
+				}
+			}
 			nested.node = part
 			if post_error := check_retained_statement(nested, report); post_error != .None {return post_error}
 			part, part_error = syntax.next_sibling(input.tree, part)

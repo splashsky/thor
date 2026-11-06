@@ -179,7 +179,7 @@ graph_retained_inventory_uses_selected_package_names :: proc(t: ^testing.T) {
 }
 
 @(private="package", require_results)
-graph_retained_program :: proc(graph: ^Package_Graph, description: target.Description, allocator: mem.Allocator, location: semantic.Retained_Source_Location_Policy = .Unknown, metadata := semantic.Retained_Universe_Metadata{}, panic_policy := semantic.Retained_Panic_Policy.Unknown, intrinsics := semantic.Retained_Intrinsics_Metadata{}, target_features_proven := false, target_feature_mode := semantic.Retained_Target_Feature_Mode.Unknown, census: ^semantic.Retained_Body_Census = nil) -> (semantic.Retained_Program_Result, semantic.Error) {
+graph_retained_program :: proc(graph: ^Package_Graph, description: target.Description, allocator: mem.Allocator, location: semantic.Retained_Source_Location_Policy = .Unknown, metadata := semantic.Retained_Universe_Metadata{}, panic_policy := semantic.Retained_Panic_Policy.Unknown, intrinsics := semantic.Retained_Intrinsics_Metadata{}, target_features_proven := false, target_feature_mode := semantic.Retained_Target_Feature_Mode.Unknown, census: ^semantic.Retained_Body_Census = nil, published: ^semantic.Retained_Diagnostic_Sink = nil) -> (semantic.Retained_Program_Result, semantic.Error) {
 	if graph == nil || graph.tool_failure || graph_retained_has_error(graph) || graph.root_files == 0 ||
 	   graph.package_count <= 0 || graph.package_count > len(graph.packages) ||
 	   graph.file_count <= 0 || graph.file_count > len(graph.files) ||
@@ -322,6 +322,7 @@ graph_retained_program :: proc(graph: ^Package_Graph, description: target.Descri
 		target_features_proven = target_features_proven,
 		target_feature_mode = target_feature_mode,
 		body_census = census,
+		published_findings = published,
 	})
 }
 
@@ -392,8 +393,8 @@ graph_retained_has_error :: proc(graph: ^Package_Graph) -> bool {
 }
 
 @(private="package", require_results)
-graph_retained_write_errors :: proc(path: string, graph: ^Package_Graph, json, unix_positions: bool) -> bool {
-	if graph.tool_failure || !graph_retained_has_error(graph) || !package_sort_findings(graph) {return false}
+graph_retained_write_errors :: proc(path: string, graph: ^Package_Graph, json, unix_positions: bool, semantic_errors := false) -> bool {
+	if graph.tool_failure || !package_sort_findings(graph) {return false}
 	records := make([]diagnostic.Reference_Record, graph.finding_count, context.allocator)
 	if len(records) != graph.finding_count {return false}
 	defer delete(records)
@@ -401,7 +402,7 @@ graph_retained_write_errors :: proc(path: string, graph: ^Package_Graph, json, u
 		records[index] = {finding.message, finding.snapshot, finding.eof_point}
 	}
 	size := 0
-	if json {
+	if json && len(records) != 0 {
 		error: diagnostic.Render_Error
 		size, error = diagnostic.measure_reference_json(records)
 		if error != .None {return false}
@@ -416,8 +417,9 @@ graph_retained_write_errors :: proc(path: string, graph: ^Package_Graph, json, u
 	bytes := make([]u8, 37 + size, context.allocator)
 	if len(bytes) != 37 + size {return false}
 	defer delete(bytes)
-	bytes[0], bytes[29] = 3, 1
-	if json {
+	bytes[0] = 3
+	if semantic_errors || graph_retained_has_error(graph) {bytes[29] = 1}
+	if json && len(records) != 0 {
 		written, error := diagnostic.render_reference_json(records, bytes[37:])
 		if error != .None || written != size {return false}
 	} else {
@@ -685,6 +687,52 @@ graph_retained_typeid_default_records_obligation :: proc(t: ^testing.T) {
 		testing.expect_value(t, result.obligation_kind, "Typeid_Default")
 		graph_free(&graph)
 	}
+}
+
+@(test)
+graph_retained_completed_body_publishes_error :: proc(t: ^testing.T) {
+	fs := platform.File_System{graph_retained_test_list, graph_retained_test_read, graph_test_canonical, platform.hash_bytes}
+	graph := graph_create(fs, context.allocator)
+	defer graph_free(&graph)
+	graph.options.no_entry_point = true
+	budget := diagnostic.Budget{limit = 36}
+	graph.budget = &budget
+	graph_prepare(&graph, platform.Environment{graph_test_environment}, "/libs", "/retained-body-diagnostic", nil)
+	if !graph.tool_failure {graph_load(&graph, ".odin", Build_Config{"windows", "amd64"}, true)}
+	if !testing.expect(t, !graph.tool_failure && !graph_retained_has_error(&graph)) {return}
+	arena: mem.Dynamic_Arena
+	mem.dynamic_arena_init(&arena, context.allocator, context.allocator)
+	defer mem.dynamic_arena_destroy(&arena)
+	sink := semantic.Retained_Diagnostic_Sink{growth_allocator = mem.dynamic_arena_allocator(&arena)}
+	result, error := graph_retained_program(&graph, default_check_description(), context.allocator, published = &sink)
+	testing.expect_value(t, error, semantic.Error.None)
+	testing.expect(t, result.completed && result.has_errors)
+	if !testing.expect_value(t, sink.message_count, 1) {return}
+	testing.expect_value(t, sink.messages[0].severity, diagnostic.Severity.Error)
+	testing.expect_value(t, sink.messages[0].message, "Compile time assertion: false")
+}
+
+@(test)
+graph_retained_completed_body_publishes_warning :: proc(t: ^testing.T) {
+	fs := platform.File_System{graph_retained_test_list, graph_retained_test_read, graph_test_canonical, platform.hash_bytes}
+	graph := graph_create(fs, context.allocator)
+	defer graph_free(&graph)
+	graph.options.no_entry_point = true
+	budget := diagnostic.Budget{limit = 36}
+	graph.budget = &budget
+	graph_prepare(&graph, platform.Environment{graph_test_environment}, "/libs", "/retained-body-warning", nil)
+	if !graph.tool_failure {graph_load(&graph, ".odin", Build_Config{"windows", "amd64"}, true)}
+	if !testing.expect(t, !graph.tool_failure && !graph_retained_has_error(&graph)) {return}
+	arena: mem.Dynamic_Arena
+	mem.dynamic_arena_init(&arena, context.allocator, context.allocator)
+	defer mem.dynamic_arena_destroy(&arena)
+	sink := semantic.Retained_Diagnostic_Sink{growth_allocator = mem.dynamic_arena_allocator(&arena)}
+	result, error := graph_retained_program(&graph, default_check_description(), context.allocator, published = &sink)
+	testing.expect_value(t, error, semantic.Error.None)
+	testing.expect(t, result.completed && !result.has_errors)
+	if !testing.expect_value(t, sink.message_count, 1) {return}
+	testing.expect_value(t, sink.messages[0].severity, diagnostic.Severity.Warning)
+	testing.expect_value(t, sink.messages[0].message, "'size_of(&x)' returns the size of a pointer, not the size of x")
 }
 
 @(test)
@@ -1506,6 +1554,7 @@ graph_retained_test_list :: proc(path: string, entries: []platform.Directory_Ent
 	   path != "/retained-stack-obligation" && path != "/retained-loop-obligation" &&
 	   path != "/retained-loop-signed" && path != "/retained-loop-nonzero" && path != "/retained-loop-reverse" &&
 	   path != "/retained-typeid-default" && path != "/retained-typeid-default-wrapped" &&
+	   path != "/retained-body-diagnostic" && path != "/retained-body-warning" &&
 	   path != "/retained-body-file-policy" && path != "/retained-body-nested-policy" && path != "/retained-shadow" &&
 	   path != "/retained-conditional-shadow" && path != "/retained-using" && path != "/retained-foreign-when" &&
 	   path != "/retained-generic" && path != "/retained-metadata" && path != "/retained-policy" && path != "/retained-asm" && path != "/retained-panic" &&
@@ -3457,6 +3506,14 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 	case "/retained-typeid-default-wrapped/a.odin":
 		text = "package p\nf :: proc(p: (typeid) = (nil)) {}\n"
 	case "/retained-typeid-default/b.odin", "/retained-typeid-default-wrapped/b.odin":
+		text = "package p\n"
+	case "/retained-body-diagnostic/a.odin":
+		text = "package p\nf :: proc() { #assert(false) }\n"
+	case "/retained-body-diagnostic/b.odin":
+		text = "package p\n"
+	case "/retained-body-warning/a.odin":
+		text = "package p\nf :: proc() { x: int; _ = size_of(&x) }\n"
+	case "/retained-body-warning/b.odin":
 		text = "package p\n"
 	case "/retained-body-census/a.odin":
 		text = "package p\nfirst :: proc() { #assert(false); unknown() }\ndiagnostic :: proc() { #assert(false) }\nclean :: proc() { x := struct {}{}; _ = x }\nsecond :: proc() { x :: []any{}; _ = x }\n"
@@ -6915,17 +6972,51 @@ when #config(THOR_M3_COVERAGE, false) {
 				census_ptr = &census
 			}
 			defer if census.records != nil {delete(census.records)}
-			result, error := graph_retained_program(&graph, description, context.allocator, location, metadata, panic_policy, intrinsics, target_features_proven, feature_mode, census_ptr)
-			if !testing.expectf(t, error == .Uncovered_Construct, "program check returned %v", error) {return}
+			arena: mem.Dynamic_Arena
+			mem.dynamic_arena_init(&arena, context.allocator, context.allocator)
+			defer mem.dynamic_arena_destroy(&arena)
+			published := semantic.Retained_Diagnostic_Sink{growth_allocator = mem.dynamic_arena_allocator(&arena)}
+			result, error := graph_retained_program(&graph, description, context.allocator, location, metadata, panic_policy, intrinsics, target_features_proven, feature_mode, census_ptr, &published)
+			if !testing.expectf(t, error == .Uncovered_Construct || error == .None && result.completed, "program check returned %v", error) {return}
 			if census_ptr != nil {
 				if !testing.expect(t, graph_retained_write_body_census(string(census_storage[:census_size]), &graph, census)) {return}
+			}
+			if result.completed {
+				if json_error == .None {
+					if !testing.expect(t, json_size == 1 && (json_storage[0] == '0' || json_storage[0] == '1')) {return}
+				} else if !testing.expect(t, json_error == .Not_Found) {return}
+				json_output := json_error == .None && json_storage[0] == '1'
+				for message in published.messages[:published.message_count] {
+					snapshot: source.Snapshot
+					if message.primary.file != 0 {
+						index := int(message.primary.file) - 1
+						if !testing.expect(t, index >= 0 && index < graph.file_count) {return}
+						snapshot = graph.files[index].unit.snapshot
+					}
+					rendered := message
+					if !json_output && snapshot != nil &&
+					   message.code != "SEM060" && message.code != "SEM061" &&
+					   message.code != "SEM062" && message.code != "SEM063" &&
+					   message.code != "SEM_NAMED_ASSIGNMENT" && message.code != "SEM_SCALAR_CAST" &&
+					   message.code != "SEM_RECORD_ARGUMENT" && message.code != "SEM_SINGLE_ENUM_SWITCH" {
+						prefix := "Error: "
+						if message.severity == .Warning {prefix = "Warning: "}
+						if message.severity == .Info {prefix = "Info: "}
+						parts := [?]string{prefix, message.message}
+						rendered.message = graph_text(&graph, parts[:])
+					}
+					graph_add_finding(&graph, rendered, snapshot, false, true)
+				}
+				if !testing.expect(t, !graph.tool_failure) {return}
+				testing.expect(t, graph_retained_write_errors(output, &graph, json_output, metadata.error_pos_style == .Unix, result.has_errors))
+				return
 			}
 			testing.expect(t, graph_retained_write_result(output, &graph, 0, result))
 			return
 		}
 		if !testing.expectf(t, !graph.tool_failure && graph.finding_count == 0, "graph loading failed: %s (%d findings)", graph.tool_message, graph.finding_count) {return}
 		program_result, program_error := graph_retained_program(&graph, description, context.allocator, location, metadata, panic_policy, intrinsics, target_features_proven, feature_mode)
-		testing.expectf(t, program_error == .Uncovered_Construct, "retained program returned %v at %v", program_error, program_result.stage)
+		testing.expectf(t, program_error == .Uncovered_Construct || program_error == .None && program_result.completed, "retained program returned %v at %v", program_error, program_result.stage)
 		total := 0
 		for file in graph.files[:graph.file_count] {
 			if file.unit.excluded || file.unit.front_parsed == nil {continue}

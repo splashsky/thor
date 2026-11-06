@@ -147,6 +147,10 @@ retained_membership :: proc(
 	if left.type == 0 || !retained_call_diagnostics_clean(input, diagnostic_start) {
 		return retained_expr_uncovered(input, report)
 	}
+	inner, inner_node, inner_error := retained_builtin_unparen(input.tree, left_id)
+	if inner_error != .None {return {}, inner_error}
+	nested.node = inner
+	left.provenance = {inner, inner_node.span}
 	context_name := "bit_set 'not_in'" if invert else "bit_set 'in'"
 	left, error = retained_membership_assign_key(nested, report, left, set.elem_a, context_name)
 	if error != .None {return {}, error}

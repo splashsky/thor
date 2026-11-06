@@ -1,6 +1,7 @@
 package semantic
 
 import "../diagnostic"
+import "../source"
 import "../syntax"
 
 @(require_results)
@@ -79,6 +80,14 @@ retained_check_prepared_body :: proc(input: Retained_Check_Input, signature: Typ
 	if signature_info.kind != .Proc || !signature_info.retained_proc {return .Invalid_Type}
 	convention, convention_ok := conv_canonical(artifact, signature_info.conv_off, signature_info.conv_len)
 	if !convention_ok {return .Invalid_Value}
+	if convention == "none" {
+		body_node, body_error := syntax.node(input.tree, body)
+		if body_error != .None {return .Invalid_Value}
+		span := source.Span{body_node.span.file, body_node.span.start, body_node.span.start}
+		if obligation_error := retained_program_record_obligation(input.checker, "Procedure_None", span, body_node.kind); obligation_error != .None {
+			return obligation_error
+		}
+	}
 	nested.context_availability = .Available if convention == "" else .Unavailable
 	nested.checking_policy = policy
 	lexical := Retained_Lexical_Body_Data{

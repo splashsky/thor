@@ -334,6 +334,16 @@ retained_body_collect_constants :: proc(input: Retained_Check_Input, scope: Scop
 						nested.node = child
 						return retained_uncovered_node(nested, report)
 					}
+					if data.program_obligations_enabled && scope != 0 && u64(scope) <= u64(len(artifact.scopes)) &&
+					   artifact.scopes[int(scope) - 1].parent == body.procedure_scope &&
+					   body.signature != 0 && u64(body.signature) <= u64(len(artifact.types)) {
+						results := artifact.types[int(body.signature) - 1].results
+						if results != 0 && scope_member(artifact, results, text, false) != 0 {
+							if obligation_error := retained_program_record_obligation(input.checker, "Named_Result_Shadow", name_node.span, name_node.kind); obligation_error != .None {
+								return obligation_error
+							}
+						}
+					}
 					symbol, symbol_error := artifact_symbol(data.artifact, text, scope, .Constant, 0, false, name_node.span)
 					if symbol_error != .None {return symbol_error}
 					if register_error := retained_register_lexical_declaration(

@@ -1,5 +1,11 @@
 {
   "cases": [
+    {"id": "m3ledger_bitset_key", "category": "checker_statements", "path": "cases/m3ledger_bitset_key", "mode": "check", "compile_exit": 1, "flags": ["-thread-count:1", "-json-errors"], "diagnostic_contains": "in bit_set 'in'"},
+    {"id": "m3ledger_bitset_key_wrapped", "category": "checker_statements", "path": "cases/m3ledger_bitset_key_wrapped", "mode": "check", "compile_exit": 1, "flags": ["-thread-count:1", "-json-errors"], "diagnostic_contains": "in bit_set 'in'"},
+    {"id": "m3ledger_body_warning", "category": "checker_statements", "path": "cases/m3ledger_body_warning", "mode": "check", "compile_exit": 0, "flags": ["-thread-count:1"], "diagnostic_contains": "'size_of(&x)' returns the size of a pointer"},
+    {"id": "m3ledger_body_warning_wrapped", "category": "checker_statements", "path": "cases/m3ledger_body_warning_wrapped", "mode": "check", "compile_exit": 0, "flags": ["-thread-count:1"], "diagnostic_contains": "'size_of(&x)' returns the size of a pointer"},
+    {"id": "m3ledger_body_error", "category": "checker_statements", "path": "cases/m3ledger_body_error", "mode": "check", "compile_exit": 1, "flags": ["-thread-count:1"], "diagnostic_contains": "Compile time assertion"},
+    {"id": "m3ledger_body_error_wrapped", "category": "checker_statements", "path": "cases/m3ledger_body_error_wrapped", "mode": "check", "compile_exit": 1, "flags": ["-thread-count:1"], "diagnostic_contains": "Compile time assertion"},
     {"id": "m3ledger_stack", "category": "checker_statements", "path": "cases/m3ledger_stack", "mode": "check", "compile_exit": 0, "flags": ["-thread-count:1"], "diagnostic_contains": "may cause a stack overflow"},
     {"id": "m3ledger_stack_wrapped", "category": "checker_statements", "path": "cases/m3ledger_stack_wrapped", "mode": "check", "compile_exit": 0, "flags": ["-thread-count:1"], "diagnostic_contains": "may cause a stack overflow"},
     {"id": "m3ledger_unsigned_loop", "category": "checker_statements", "path": "cases/m3ledger_unsigned_loop", "mode": "check", "compile_exit": 0, "flags": ["-thread-count:1"], "diagnostic_contains": "Expression is always true since unsigned numbers are always >= 0"},

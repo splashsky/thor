@@ -378,6 +378,20 @@ retained_expr_binary :: proc(input: Retained_Check_Input, report: ^Uncovered_Rep
 	if right_class_error != .None {return {}, right_class_error}
 	shift := !is_comparison && (op == .Shl || op == .Shr)
 	logical := !is_comparison && (op == .Logical_And || op == .Logical_Or)
+	if logical && left_class == .Bool && right_class == .Bool && data.program_obligations_enabled {
+		for operand in ([2]Retained_Operand{left, right}) {
+			base, base_error := retained_underlying_type(data.artifact, operand.type)
+			if base_error != .None {return {}, base_error}
+			equal, equal_error := types_equal(data.artifact, operand.type, base)
+			if equal_error != .None {return {}, equal_error}
+			if !equal {
+				if obligation_error := retained_program_record_obligation(input.checker, "Logical_Distinct", node.span, node.kind); obligation_error != .None {
+					return {}, obligation_error
+				}
+				break
+			}
+		}
+	}
 	if !is_comparison && (op == .Div || op == .Rem || op == .Modulo) &&
 	   left_untyped && left_basic.untyped == .Float && !right_untyped && right_class == .Integer {
 		return retained_expr_uncovered(input, report)

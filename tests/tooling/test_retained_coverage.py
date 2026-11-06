@@ -1,6 +1,7 @@
 """Tests for fail-closed retained coverage classification."""
 
 import base64
+from argparse import Namespace
 import contextlib
 import io
 import os
@@ -18,6 +19,27 @@ from common import ToolError
 
 
 class RetainedCoverageTests(unittest.TestCase):
+    def test_body_census_accepts_completed_program_without_stops(self):
+        args = Namespace(output=retained_coverage.ROOT / "build" / "test-body-census",
+                         library_root=Path("root"), body_census=Path("source"),
+                         target_os="windows", target_arch="amd64", census_timeout=1, intrinsics_profile="11")
+        config = {"source_suffix": ".odin", "environment": {}, "reference": {}}
+        fingerprint = {"sha256": "digest", "version": {"stdout_base64": ""}}
+        completed = subprocess.CompletedProcess(["probe"], 0, b"", b"")
+        output = io.StringIO()
+        with patch.object(Path, "mkdir"), patch.object(Path, "unlink"), \
+             patch.object(Path, "is_file", return_value=True), patch.object(Path, "read_bytes", return_value=b""), \
+             patch.object(retained_coverage, "fingerprint", return_value=fingerprint), \
+             patch.object(retained_coverage, "digest", return_value="digest"), \
+             patch.object(retained_coverage, "syntax_kinds", return_value=[]), \
+             patch.object(retained_coverage, "measured_probe", return_value=completed), \
+             patch.object(retained_coverage, "decode_result", return_value={"status": "covered"}), \
+             patch.object(retained_coverage, "decode_body_census", return_value=[]), \
+             contextlib.redirect_stdout(output):
+            status = retained_coverage.body_census(args, config, Path("probe"), Path("reference"))
+        self.assertEqual(status, 0)
+        self.assertIn("Body stops: 0", output.getvalue())
+
     def test_body_census_decodes_and_groups_records(self):
         record = struct.Struct("<BBHQQIIBQQIIIBIII")
         data = b"THBC2" + struct.pack("<I", 2)

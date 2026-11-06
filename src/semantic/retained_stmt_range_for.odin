@@ -119,6 +119,7 @@ retained_stmt_range_for :: proc(input: Retained_Check_Input, report: ^Uncovered_
 	unwrapped, expression_node, unparen_error := retained_builtin_unparen(input.tree, expression)
 	if unparen_error != .None {return unparen_error}
 	element, index := Type_ID(0), Type_ID(0)
+	membership_sensitive := false
 	if expression_node.kind == .Range_Expression {
 		if duplicate {return retained_uncovered_node(input, report)}
 		nested.node = unwrapped
@@ -187,6 +188,7 @@ retained_stmt_range_for :: proc(input: Retained_Check_Input, report: ^Uncovered_
 				return retained_uncovered_node(nested, report)
 			}
 			element, index = info.elem_a, info.elem_b
+			membership_sensitive = true
 			mutable[1] = true
 		} else if info.kind == .Enumerated_Array {
 			path: [65]Type_ID
@@ -211,6 +213,7 @@ retained_stmt_range_for :: proc(input: Retained_Check_Input, report: ^Uncovered_
 				count = 1
 			}
 			element = info.elem_a
+			membership_sensitive = true
 		} else if info.kind == .Array || info.kind == .Slice || info.kind == .Dynamic_Array || info.kind == .Fixed_Dynamic_Array {
 			if operand.mode == .Constant || info.elem_a == 0 {return retained_uncovered_node(nested, report)}
 			element = info.elem_a
@@ -233,6 +236,27 @@ retained_stmt_range_for :: proc(input: Retained_Check_Input, report: ^Uncovered_
 		index_error: Error
 		index, index_error = retained_typed_basic(data.artifact, .Int)
 		if index_error != .None {return index_error}
+	}
+	if data.program_obligations_enabled && membership_sensitive && count == 1 && !addressable[0] && names[0] != "_" {
+		outer, lookup_error := lookup_name(data.artifact, scope, names[0])
+		if lookup_error != .None && lookup_error != .Unresolved {return lookup_error}
+		if lookup_error == .None {
+			artifact, artifact_error := artifact_data(data.artifact)
+			if artifact_error != .None {return artifact_error}
+			if outer == 0 || u64(outer) > u64(len(artifact.symbols)) {return .Invalid_Symbol}
+			existing := artifact.symbols[int(outer) - 1].type
+			equal := existing == 0
+			if existing != 0 {
+				equal_error: Error
+				equal, equal_error = types_equal(data.artifact, existing, element)
+				if equal_error != .None {return equal_error}
+			}
+			if equal {
+				if obligation_error := retained_program_record_obligation(input.checker, "Loop_Membership_Shadow", spans[0], .Identifier_Expression); obligation_error != .None {
+					return obligation_error
+				}
+			}
+		}
 	}
 	types := [2]Type_ID{element, index}
 	for i in 0..<count {

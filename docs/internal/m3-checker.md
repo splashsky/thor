@@ -12,15 +12,15 @@ the contract.
   checker (`retained_*.odin`, `collection.odin`) is reachable only through the
   opt-in development entry (`retained_check_program`) and the driver probes
   described in section 5.
-- The development entry reports every uncovered construct as an uncovered
-  result or tool failure, with a source location. It never authorizes a
-  successful compilation, and a probe failure or timeout is never a valid
-  source rejection.
+- The development entry reports uncovered constructs or diagnostic obligations
+  with source locations, and reports completed checks with their findings.
+  Completion is not a production compilation; a probe failure or timeout is
+  never a valid source rejection.
 - The user approved replacing the final barrier with a graph-scoped obligations
   ledger and a completed result when no uncovered construct or outstanding
   obligation remains. This is a planner decision, not a production switch.
-  Until the diagnostic audit and ledger are complete, the barrier remains in
-  force; see [the diagnostic audit](m3-diagnostic-audit.md).
+  The diagnostic audit remains a switch requirement; see
+  [the diagnostic audit](m3-diagnostic-audit.md).
 - The single switch ("m3-switch") happens once retained coverage includes every
   corpus case plus `base:runtime`, `core:fmt` and `examples/demo`, with library
   bodies checked strictly, and the diagnostic audit classifies every reachable
@@ -434,10 +434,9 @@ do not add evidence logs, counts or per-commit narration.
   and `graph_load`; full census; bedrock; `Name` and `Checking_Options` stops.
 - Notes:
   - 2026-11-06: Some `Procedure_Expression` body stops are recorded
-    diagnostics, not unimplemented procedure-expression handlers. The
-    whole-program entry currently discards its semantic sink after returning
-    such an uncovered result; completion requires ordered publication as well
-    as a diagnostic audit.
+    diagnostics, not unimplemented procedure-expression handlers. Completed
+    bodies publish their ordered findings; earlier-stage recovery and the
+    diagnostic audit remain separate obligations.
   - 2026-11-05: Three profile-`11` `-o:speed` samples with the recorded
     reference gave median graph-load/check times of 1.300/0.594 s for
     `core:fmt` and 1.482/0.662 s for `examples/demo`. Both stopped uncovered
@@ -556,11 +555,10 @@ python tools/retained_coverage.py --probe <graph-probe> [--arguments-probe <argu
   inherited value is removed.
 - Writes `report.json` (manifest, probe and reference digests, target, cases),
   `cases.jsonl` and per-case `records/`.
-- Statuses: `covered_match` and `covered_mismatch` (a complete early exit:
+- Statuses: `covered_match` and `covered_mismatch` (a completed check or early
   source, graph or argument rejection, compared exactly on exit status and
   both streams after documented path normalization), and `uncovered` (first
-  stop: construct, stage and source). The program entry never produces a
-  checked result for an accepted program.
+  stop: construct, obligation, stage and source).
 - `Probe_Failure`, `Graph_Failure` and `Reference_Failure` are tool failures,
   counted separately; the tool exits nonzero when any occur.
 - Covered mismatches are listed with their case IDs and differences in the

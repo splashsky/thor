@@ -166,8 +166,10 @@ semantics documented for `Retained_Check_Input.file_reader`.
 Its optional binary output
 contains the program result, rendered source/graph errors or an explicit
 tool-failure status; an invalid selected target-feature list produces a
-distinct uncovered-configuration status. It never converts any of these into a successful
-compilation or invokes a compiler.
+distinct uncovered-configuration status. Completed results include a zero
+or nonzero compiler status and all published graph and semantic findings in
+reference order. They are development observations, not production
+compilation, and the probe never invokes a compiler.
 An uncovered diagnostic obligation uses status 5 in the existing 29-byte
 little-endian result header, followed by five little-endian `u32` values:
 the UTF-8 byte lengths of the source path, obligation kind, Thor origin file,
@@ -215,8 +217,8 @@ and rendered in the requested text or JSON format. This is the candidate's
 output, not an assertion of parser parity: the coverage harness compares
 status and streams with the reference and reports matches or mismatches.
 Warnings alone do not stop the program check. They remain attached to the
-graph while semantic checking proceeds; because semantic results remain
-uncovered, they do not produce a partial checked output.
+graph while semantic checking proceeds and are rendered alongside completed
+semantic findings. Uncovered results publish no partial semantic findings.
 When an error-free unit is incomplete because the unit producer retains an
 opaque assembly group or body, the development adapter reports its first
 retained node as uncovered rather than treating it as a probe failure. It

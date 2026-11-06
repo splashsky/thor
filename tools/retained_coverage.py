@@ -581,7 +581,7 @@ def body_census(args: argparse.Namespace, config: dict, probe: Path, reference: 
         raise ToolError("Body census probe failed: " + completed.stderr.decode("utf-8", errors="replace"))
     kinds = syntax_kinds()
     result = decode_result(binary.read_bytes(), kinds)
-    if result["status"] != "uncovered" or result.get("tool_failure"):
+    if result["status"] not in ("uncovered", "covered") or result.get("tool_failure"):
         raise ToolError("Body census did not reach semantic checking.")
     records = decode_body_census(census_file.read_bytes(), kinds)
     print(f"Input: {args.body_census.resolve()}")
@@ -590,7 +590,7 @@ def body_census(args: argparse.Namespace, config: dict, probe: Path, reference: 
     print(f"Reference: {version} SHA-256 {reference_info['sha256']}")
     print(f"Probe SHA-256: {digest(probe)}; target: {args.target_os}_{args.target_arch}; "
           f"intrinsics profile: {args.intrinsics_profile}")
-    if result["stage"] < 7:
+    if result["status"] == "uncovered" and result["stage"] < 7:
         location = result["source"]
         if location:
             if os.name == "nt":
@@ -603,7 +603,7 @@ def body_census(args: argparse.Namespace, config: dict, probe: Path, reference: 
         print(f"Body census not reached: stage={result['stage']} construct={result['construct']} "
               f"location={location} offset={result['start']}")
         return 1
-    if result["stage"] == 7 and not records:
+    if result["status"] == "uncovered" and result["stage"] == 7 and not records:
         raise ToolError("The body census omitted the first body stop.")
     print(format_body_census(records))
     return 0

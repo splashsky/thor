@@ -5486,6 +5486,13 @@ equal the program target.
 `file_reader` is forwarded unchanged to each nested check and has the provider,
 provenance, borrowing, cache, failure and cancellation requirements of
 `Retained_Check_Input` above.
+`published_findings` optionally supplies an initially empty caller-owned
+diagnostic sink with zero error limit and promotion disabled. The checker
+copies sorted, merged findings to it only on a completed result. Its buffers
+and allocator, including any grown storage, belong to the caller and must
+remain live through consumption. Capacity or allocation failures propagate
+without publishing a partial result. Without this publication capability the
+call remains uncovered after checking, even if it has no findings.
 `error_limit` is a nonnegative error count; zero selects the
 reference default of 36. Warning promotion follows `options.warnings_as_errors`.
 `source_location_policy` and `source_location_files` are borrowed unchanged
@@ -5538,14 +5545,24 @@ re-evaluated. The graph check temporarily borrows the current tree and node only
 while evaluating that condition and restores the previous state afterward.
 Parameter defaults whose resolved parameter type is `typeid` record a
 `Typeid_Default` obligation at the unparenthesized type span; result defaults
-remain separate.
+remain separate. A dependency cycle records `Import_Cycle` at a cycle edge.
+A nonassignment loop post records `Loop_Post`; a single bit-set or map
+iteration binding matching an outer binding of its element/key type records
+`Loop_Membership_Shadow`. A direct body constant that shadows a named result
+records `Named_Result_Shadow`. A checked `none`-convention procedure body
+records `Procedure_None`, a distinct SIMD declaration records `Distinct_SIMD`,
+and a logical operation involving distinct Boolean operands records
+`Logical_Distinct`. The latter two and the convention obligation are
+conservative; they do not themselves publish a diagnostic.
 Other scope-usage obligations remain separate. Ledger allocation uses the
 supplied scratch allocator and failure propagates; no source or syntax storage
 is retained. At the final stage the
 first item, if any, is returned as `Uncovered_Construct` with its kind, span,
 syntax kind, and static origin. Kind and origin strings are immutable program
-storage and remain valid after return. With no item the final barrier remains
-in force.
+storage and remain valid after return. With no item, no uncovered construct,
+and a publication sink, the result is completed; `has_errors` distinguishes a
+checked rejection from an error-free completion. Warnings remain findings.
+This development result does not authorize lowering or production compilation.
 
 Collection defers conditional and file-level expression checking and retains
 an authenticated inventory of supported foreign blocks, members, conditionals
@@ -5629,10 +5646,11 @@ index, and each component's similarity; calling convention does not affect
 this test. Other repeated foreign names and every mixed or repeated Odin
 procedure name remain uncovered, without predicting a diagnostic or treating
 unproven similarity as inequality. Inactive conditional declarations do not
-contribute names. These checks do not authorize successful compilation.
-It propagates the
-subcheck's first uncovered syntax or builtin event, and treats findings as
-uncovered until their whole-program emission and ordering can be established.
+contribute names. These checks alone do not authorize successful compilation.
+The call propagates the first uncovered syntax or builtin event. It retains
+findings from completed procedure bodies, then sorts and publishes them only
+if all remaining graph checks and recorded obligations permit completion.
+Findings from stages whose recovery is not established remain uncovered.
 The optional development-only `body_census` borrows an exclusive
 `Retained_Body_Census` with `count = 0` and caller-owned fixed-capacity record
 storage. Once the bodies stage is reached, it checks each queued body in order,

@@ -114,7 +114,7 @@ retained_validate_type_declaration_context :: proc(input: Retained_Check_Input, 
 }
 
 @(private="package", require_results)
-retained_resolve_constructed_type_declaration :: proc(input: Retained_Check_Input, index: int, root: syntax.Node_ID, nominal: bool, report: ^Uncovered_Report, constructing_type: bool) -> (Retained_Operand, Error) {
+retained_resolve_constructed_type_declaration :: proc(input: Retained_Check_Input, index: int, root, written: syntax.Node_ID, nominal: bool, report: ^Uncovered_Report, constructing_type: bool) -> (Retained_Operand, Error) {
 	data := (^Retained_Checker_Data)(input.checker)
 	artifact, artifact_error := artifact_writable(data.artifact)
 	if artifact_error != .None {return {}, artifact_error}
@@ -170,6 +170,19 @@ retained_resolve_constructed_type_declaration :: proc(input: Retained_Check_Inpu
 	if input.diagnostics != nil {before = input.diagnostics.message_count}
 	base, type_error := retained_resolve_type(type_input, report)
 	if type_error != .None {return {}, type_error}
+	if nominal && data.program_obligations_enabled {
+		base_type, base_error := retained_underlying_type(data.artifact, base)
+		if base_error != .None {return {}, base_error}
+		base_info, info_error := type_info(data.artifact, base_type)
+		if info_error != .None {return {}, info_error}
+		_, written_node, written_error := retained_builtin_unparen(input.tree, written)
+		if written_error != .None {return {}, written_error}
+		if base_info.kind == .SIMD && written_node.kind == .Distinct_Type {
+			if obligation_error := retained_program_record_obligation(input.checker, "Distinct_SIMD", written_node.span, written_node.kind); obligation_error != .None {
+				return {}, obligation_error
+			}
+		}
+	}
 	if data.declarations[index].state == .Failed {
 		return data.declarations[index].operand, .None
 	}

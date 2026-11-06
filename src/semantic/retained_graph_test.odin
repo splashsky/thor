@@ -69,6 +69,44 @@ retained_program_stack_obligation_uses_target_extent_and_storage :: proc(t: ^tes
 	testing.expect_value(t, data.program_obligations[0].span, source.Span{1, 13, 18})
 }
 
+@(test)
+retained_program_import_cycle_records_cycle_edge :: proc(t: ^testing.T) {
+	snapshot, source_error := source.create_snapshot(1, "input", "x", context.allocator)
+	if !testing.expect_value(t, source_error, source.Error.None) {return}
+	defer source.destroy_snapshot(&snapshot)
+	tokens := [?]syntax.Token{{kind = .Identifier, span = {1, 0, 1}}, {kind = .EOF, span = {1, 1, 1}}}
+	nodes := [?]syntax.Node{
+		{kind = .File, span = {1, 0, 1}, tokens = {0, 2}},
+		{kind = .Import_Declaration, parent = 1, span = {1, 0, 1}, tokens = {0, 1}},
+	}
+	tree, tree_error := syntax.create_tree(snapshot, tokens[:], nodes[:], context.allocator)
+	if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
+	defer syntax.destroy_tree(&tree)
+	artifact, artifact_error := create_artifact(context.allocator)
+	if !testing.expect_value(t, artifact_error, Error.None) {return}
+	defer destroy_artifact(&artifact)
+	checker, checker_error := create_retained_checker(artifact, context.allocator)
+	if !testing.expect_value(t, checker_error, Error.None) {return}
+	defer destroy_retained_checker(&checker)
+	data := (^Retained_Checker_Data)(checker)
+	data.program_obligations = make([dynamic]Retained_Program_Obligation, 0, 0, context.allocator)
+	data.program_obligations_enabled = true
+	files := [?]Retained_Program_File{{package_index = 0, tree = tree}, {package_index = 1, tree = tree}, {package_index = 2, tree = tree}}
+	imports := [?]Retained_Program_Import{
+		{file_index = 0, declaration = 2, target_package = 1},
+		{file_index = 1, declaration = 2, target_package = 2},
+		{file_index = 2, declaration = 2, target_package = 1},
+	}
+	input := Retained_Program_Input{package_count = 3, files = files[:], imports = imports[:2], scratch = context.allocator}
+	testing.expect_value(t, retained_program_import_cycle(input, checker), Error.None)
+	testing.expect_value(t, len(data.program_obligations), 0)
+	input.imports = imports[:]
+	testing.expect_value(t, retained_program_import_cycle(input, checker), Error.None)
+	if !testing.expect_value(t, len(data.program_obligations), 1) {return}
+	testing.expect_value(t, data.program_obligations[0].kind, "Import_Cycle")
+	testing.expect_value(t, data.program_obligations[0].span, source.Span{1, 0, 1})
+}
+
 @(private="package")
 retained_program_test_file_read :: proc(user_data: rawptr, file: source.File_ID, path: string, mode: Retained_File_Read_Mode, contents, resolved_path: []u8) -> (Retained_File_Read_Result, Error) {
 	called := (^bool)(user_data)
@@ -146,7 +184,7 @@ retained_program_collection_fails_closed :: proc(t: ^testing.T) {
 }
 
 @(test)
-retained_program_empty_collection_is_not_success :: proc(t: ^testing.T) {
+retained_program_empty_collection_completes :: proc(t: ^testing.T) {
 	snapshot, source_error := source.create_snapshot(1, "input", "", context.allocator)
 	if !testing.expect_value(t, source_error, source.Error.None) {return}
 	defer source.destroy_snapshot(&snapshot)
@@ -156,8 +194,10 @@ retained_program_empty_collection_is_not_success :: proc(t: ^testing.T) {
 	if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
 	defer syntax.destroy_tree(&tree)
 	files := [?]Retained_Program_File{{package_index = 0, snapshot = snapshot, tree = tree, declaration_capacity = 1}}
-	result, error := retained_check_program({package_count = 1, files = files[:], description = target.windows_amd64(), options = {no_entry_point = true}, scratch = context.allocator})
-	testing.expect_value(t, error, Error.Uncovered_Construct)
+	published: Retained_Diagnostic_Sink
+	result, error := retained_check_program({package_count = 1, files = files[:], description = target.windows_amd64(), options = {no_entry_point = true}, scratch = context.allocator, published_findings = &published})
+	testing.expect_value(t, error, Error.None)
+	testing.expect(t, result.completed && !result.has_errors)
 	testing.expect_value(t, result.stage, Retained_Program_Stage.Completeness)
 	testing.expect_value(t, result.first_kind, syntax.Kind.File)
 }

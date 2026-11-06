@@ -46,6 +46,7 @@ Retained_Program_Input :: struct {
 	target_feature_mode: Retained_Target_Feature_Mode,
 	dynamic_map_calls: bool,
 	body_census: ^Retained_Body_Census,
+	published_findings: ^Retained_Diagnostic_Sink,
 }
 
 Retained_Program_Stage :: enum {
@@ -61,6 +62,7 @@ Retained_Program_Stage :: enum {
 }
 
 Retained_Program_Result :: struct {
+	completed, has_errors: bool,
 	stage: Retained_Program_Stage,
 	first: source.Span,
 	first_kind: syntax.Kind,
@@ -158,6 +160,58 @@ retained_program_typeid_default :: proc(input: Retained_Check_Input, type: Type_
 	_, node, node_error := retained_builtin_unparen(input.tree, type_node)
 	if node_error != .None {return node_error}
 	return retained_program_record_obligation(input.checker, "Typeid_Default", node.span, node.kind)
+}
+
+@(private="package", require_results)
+retained_program_import_cycle :: proc(input: Retained_Program_Input, checker: Retained_Checker) -> Error {
+	remaining := make([]bool, input.package_count, input.scratch)
+	positions := make([]int, input.package_count, input.scratch)
+	edges := make([]int, input.package_count, input.scratch)
+	defer {
+		if remaining != nil {delete(remaining, input.scratch)}
+		if positions != nil {delete(positions, input.scratch)}
+		if edges != nil {delete(edges, input.scratch)}
+	}
+	if len(remaining) != input.package_count || len(positions) != input.package_count ||
+	   len(edges) != input.package_count {return .Allocation_Failed}
+	for &value in remaining {value = true}
+	for &position in positions {position = -1}
+	for {
+		changed := false
+		for package_index in 0..<input.package_count {
+			if !remaining[package_index] {continue}
+			dependency := false
+			for imp in input.imports {
+				if imp.intrinsics || imp.builtin || input.files[imp.file_index].package_index != package_index {continue}
+				if remaining[imp.target_package] {dependency = true; break}
+			}
+			if !dependency {remaining[package_index] = false; changed = true}
+		}
+		if !changed {break}
+	}
+	current := -1
+	for active, index in remaining {
+		if active {current = index; break}
+	}
+	if current < 0 {return .None}
+	count := 0
+	for positions[current] < 0 {
+		if count >= len(edges) {return .Invalid_Value}
+		positions[current] = count
+		edge := -1
+		for imp, index in input.imports {
+			if imp.intrinsics || imp.builtin || input.files[imp.file_index].package_index != current {continue}
+			if remaining[imp.target_package] {edge = index; break}
+		}
+		if edge < 0 {return .Invalid_Value}
+		edges[count] = edge
+		count += 1
+		current = input.imports[edge].target_package
+	}
+	imp := input.imports[edges[positions[current]]]
+	node, node_error := syntax.node(input.files[imp.file_index].tree, imp.declaration)
+	if node_error != .None {return .Invalid_Value}
+	return retained_program_record_obligation(checker, "Import_Cycle", node.span, node.kind)
 }
 
 @(private="package")
@@ -335,6 +389,12 @@ retained_check_program :: proc(input: Retained_Program_Input) -> (Retained_Progr
 	   input.runtime_package < 0 || input.runtime_package >= input.package_count ||
 	   input.error_limit < 0 {return {}, .Invalid_Value}
 	if input.body_census != nil && input.body_census.count != 0 {return {}, .Invalid_Value}
+	if input.published_findings != nil {
+		published := input.published_findings
+		if published.message_count != 0 || published.label_count != 0 || published.note_count != 0 ||
+		   published.text_count != 0 || published.error_count != 0 || published.error_limit != 0 ||
+		   published.budget_stopped || published.warnings_as_errors {return {}, .Invalid_Value}
+	}
 	if input.scratch.procedure == nil {return {}, .Invalid_Allocator}
 	artifact, artifact_error := create_artifact(input.scratch)
 	if artifact_error != .None {return {}, artifact_error}
@@ -523,6 +583,7 @@ retained_check_program :: proc(input: Retained_Program_Input) -> (Retained_Progr
 			if item_error != .None {return {}, .Invalid_Value}
 		}
 	}
+	if cycle_error := retained_program_import_cycle(input, checker); cycle_error != .None {return {}, cycle_error}
 	if first_unproven_foreign_path.file != 0 {
 		return {
 			stage = .Imports, first = first_unproven_foreign_path, first_kind = .Foreign_Import_Declaration,
@@ -618,7 +679,7 @@ retained_check_program :: proc(input: Retained_Program_Input) -> (Retained_Progr
 		if when_error == .Uncovered_Construct {return retained_program_uncovered(.When, &report)}
 		if when_error == .Diagnostic_Limit {return retained_program_recorded(.When, .When_Statement, &sink, contexts)}
 		if when_error != .None {return {}, when_error}
-		if sink.message_count != 0 {return retained_program_recorded(.When, .When_Statement, &sink, contexts)}
+		if sink.error_count != 0 {return retained_program_recorded(.When, .When_Statement, &sink, contexts)}
 	}
 	for block in foreign_pending.blocks[:foreign_pending.block_count] {
 		index := -1
@@ -635,7 +696,7 @@ retained_check_program :: proc(input: Retained_Program_Input) -> (Retained_Progr
 		if block_error == .Uncovered_Construct {return retained_program_uncovered(.Resolution, &report)}
 		if block_error == .Diagnostic_Limit {return retained_program_recorded(.Resolution, .Foreign_Block_Declaration, &sink, contexts)}
 		if block_error != .None {return {}, block_error}
-		if !valid || sink.message_count != 0 {
+		if !valid || sink.error_count != 0 {
 			if sink.message_count == 0 {return {}, .Invalid_Value}
 			return retained_program_recorded(.Resolution, .Foreign_Block_Declaration, &sink, contexts)
 		}
@@ -666,7 +727,7 @@ retained_check_program :: proc(input: Retained_Program_Input) -> (Retained_Progr
 			}
 			if reserved_error == .Diagnostic_Limit {return retained_program_recorded(.Resolution, node.kind, &sink, contexts)}
 			if reserved_error != .None {return {}, reserved_error}
-			if reserved || sink.message_count != 0 {
+			if reserved || sink.error_count != 0 {
 				if sink.message_count == 0 {return {}, .Invalid_Value}
 				return retained_program_recorded(.Resolution, node.kind, &sink, contexts)
 			}
@@ -693,7 +754,7 @@ retained_check_program :: proc(input: Retained_Program_Input) -> (Retained_Progr
 				if signature_error == .Uncovered_Construct {return retained_program_uncovered(.Resolution, &report)}
 				if signature_error == .Diagnostic_Limit {return retained_program_recorded(.Resolution, node.kind, &sink, contexts)}
 				if signature_error != .None {return {}, signature_error}
-				if sink.message_count != 0 {
+				if sink.error_count != 0 {
 					return retained_program_recorded(.Resolution, node.kind, &sink, contexts)
 				}
 				if operand.mode != .Value || operand.type == 0 || operand.symbol != declaration.symbol ||
@@ -708,7 +769,7 @@ retained_check_program :: proc(input: Retained_Program_Input) -> (Retained_Progr
 				if entry_error == .Uncovered_Construct {return retained_program_uncovered(.Resolution, &report)}
 				if entry_error == .Diagnostic_Limit {return retained_program_recorded(.Resolution, node.kind, &sink, contexts)}
 				if entry_error != .None {return {}, entry_error}
-				if !entry_valid || sink.message_count != 0 {
+				if !entry_valid || sink.error_count != 0 {
 					if sink.message_count == 0 {return {}, .Invalid_Value}
 					return retained_program_recorded(.Resolution, node.kind, &sink, contexts)
 				}
@@ -729,8 +790,8 @@ retained_check_program :: proc(input: Retained_Program_Input) -> (Retained_Progr
 				              operand.mode == .Procedure_Group && operand.symbol != 0 ||
 				              operand.mode == .Value && operand.symbol != 0 || operand.mode == .Builtin && operand.builtin != 0 ||
 				              operand.mode == .Import_Name && operand.symbol != 0)
-				if sink.message_count != 0 || !valid_mode {
-					if sink.message_count != 0 {return retained_program_recorded(.Resolution, node.kind, &sink, contexts)}
+				if sink.error_count != 0 || !valid_mode {
+					if sink.error_count != 0 {return retained_program_recorded(.Resolution, node.kind, &sink, contexts)}
 					return {stage = .Resolution, first = node.span, first_kind = node.kind}, .Uncovered_Construct
 				}
 			} else {
@@ -786,7 +847,7 @@ retained_check_program :: proc(input: Retained_Program_Input) -> (Retained_Progr
 			if directive_error == .Uncovered_Construct {return retained_program_uncovered(.Directives, &report)}
 			if directive_error == .Diagnostic_Limit {return retained_program_recorded(.Directives, .Expression_Statement, &sink, contexts)}
 			if directive_error != .None {return {}, directive_error}
-			if sink.message_count != 0 {
+			if sink.error_count != 0 {
 				return retained_program_recorded(.Directives, .Expression_Statement, &sink, contexts)
 			}
 		}
@@ -797,6 +858,7 @@ retained_check_program :: proc(input: Retained_Program_Input) -> (Retained_Progr
 		check.node, check.retention_owner = body.expression, body.symbol
 		check.entry_point_known, check.entry_point = true, entry_point
 		saved_sink := sink
+		saved_obligations := len(checker_data.program_obligations)
 		if input.body_census != nil {report = Uncovered_Report{builtins = builtins[:], capture_origin = true}}
 		body_error := retained_check_procedure_body(check, &report)
 		if input.body_census != nil {
@@ -823,12 +885,13 @@ retained_check_program :: proc(input: Retained_Program_Input) -> (Retained_Progr
 				if input.body_census.count == 1 {census_first = result}
 			}
 			sink = saved_sink
+			resize(&checker_data.program_obligations, saved_obligations)
 			continue
 		}
 		if body_error == .Uncovered_Construct {return retained_program_uncovered(.Bodies, &report)}
 		if body_error == .Diagnostic_Limit {return retained_program_recorded(.Bodies, .Procedure_Expression, &sink, contexts)}
 		if body_error != .None {return {}, body_error}
-		if sink.message_count != 0 {
+		if input.published_findings == nil && sink.message_count != saved_sink.message_count {
 			return retained_program_recorded(.Bodies, .Procedure_Expression, &sink, contexts)
 		}
 	}
@@ -891,10 +954,11 @@ retained_check_program :: proc(input: Retained_Program_Input) -> (Retained_Progr
 		if file.package_index != input.initial_package {continue}
 		first, token_error := syntax.token(file.tree, 0)
 		if token_error != .None {return {}, .Invalid_Value}
+		before := sink.error_count
 		entry_error := retained_check_missing_entry(checker, packages[input.initial_package], first.span, input.options, &sink)
 		if entry_error == .Diagnostic_Limit {return retained_program_recorded(.Entry, .File, &sink, contexts)}
 		if entry_error != .None {return {}, entry_error}
-		if sink.message_count != 0 {
+		if sink.error_count != before {
 			return retained_program_recorded(.Entry, .File, &sink, contexts)
 		}
 		break
@@ -907,9 +971,6 @@ retained_check_program :: proc(input: Retained_Program_Input) -> (Retained_Progr
 		if error == .Diagnostic_Limit {return retained_program_recorded(.Completeness, .Call_Expression, &sink, contexts)}
 		if error != .None {return {}, error}
 	}
-	if sink.message_count != 0 {
-		return retained_program_recorded(.Completeness, .Call_Expression, &sink, contexts)
-	}
 	if len(checker_data.program_obligations) != 0 {
 		first := checker_data.program_obligations[0]
 		return {
@@ -917,7 +978,23 @@ retained_check_program :: proc(input: Retained_Program_Input) -> (Retained_Progr
 			obligation_kind = first.kind, origin = first.origin,
 		}, .Uncovered_Construct
 	}
+	if sink.message_count != 0 && input.published_findings == nil {
+		return retained_program_recorded(.Completeness, .Call_Expression, &sink, contexts)
+	}
+	if input.published_findings == nil {
+		root, root_error := syntax.node(input.files[0].tree, 1)
+		if root_error != .None {return {}, .Invalid_Value}
+		return {stage = .Completeness, first = root.span, first_kind = root.kind}, .Uncovered_Construct
+	}
+	if error := retained_program_sort_findings(&sink, contexts); error != .None {return {}, error}
+	if input.published_findings != nil {
+		published := input.published_findings^
+		for message in sink.messages[:sink.message_count] {
+			if error := retained_record_diagnostic(&published, message); error != .None {return {}, error}
+		}
+		input.published_findings^ = published
+	}
 	root, root_error := syntax.node(input.files[0].tree, 1)
 	if root_error != .None {return {}, .Invalid_Value}
-	return {stage = .Completeness, first = root.span, first_kind = root.kind}, .Uncovered_Construct
+	return {completed = true, has_errors = sink.error_count != 0, stage = .Completeness, first = root.span, first_kind = root.kind}, .None
 }

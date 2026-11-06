@@ -2,9 +2,8 @@
 
 The ledger decision and current barrier are described in
 [`m3-checker.md`](m3-checker.md). This is an incomplete audit, not permission
-to remove the barrier. A locally modeled finding is not necessarily publishable
-by the whole-program adapter: it currently stops at any semantic finding and
-discards its diagnostic storage.
+for the production switch. A locally modeled finding is not necessarily
+publishable: graph stages with unproven recovery remain uncovered.
 
 Reference: `dev-2026-10-nightly:84bc3fc`, SHA-256
 `19e23dbe5153cbb317e3efdac1a43951a524e775ac9054dcb937fec48b8f2d5b`.
@@ -14,26 +13,33 @@ Locations refer to the selected upstream source tree.
 
 | Check | Upstream location | Retained status |
 |---|---|---|
-| Large nonstatic, nonparameter local/result stack extent, strictly greater than 256 KiB | `checker.cpp:844-867` | Ordinary local declarations record `Stack_Size`; results and loop/switch bindings remain unaudited. The final barrier still applies. Scope vetting and loop/switch reference bindings affect whether the warning is emitted. |
+| Large nonstatic, nonparameter local/result stack extent, strictly greater than 256 KiB | `checker.cpp:844-867` | Ordinary local declarations record `Stack_Size`; results and loop/switch bindings remain unaudited. Scope vetting and loop/switch reference bindings affect whether the warning is emitted. |
 | Unused variables/imports/procedures and shadowing | `checker.cpp:772-923` | Partial fail-closed handling: `retained_block_local_options_known` rejects active vet/style options for several body constructs; full scope usage is not established. |
 | Deprecated and custom-warning entity use | `checker.cpp:2269-2277` | Unaudited; attribute handling and use-site coverage both require proof. |
 | Disabled `@(init)` procedure warning | `checker.cpp:3218-3257` | Unaudited; do not assume the separately modeled disable-init/fini policy covers this warning. |
-| `size_of(&x)` advisory | `check_builtin.cpp:3119-3128` | Modeled locally by `retained_builtin_query`; whole-program warning publication is not modeled. Parentheses are a proven reference distinction. |
-| Unsigned `for` conditions always true | `check_stmt.cpp:2793-2826` | Checked root comparisons record `Unsigned_Loop`, including both operand orders and parenthesized conditions; the final barrier still applies. |
+| `size_of(&x)` advisory | `check_builtin.cpp:3119-3128` | Modeled locally by `retained_builtin_query`; completed bodies publish the warning. Parentheses are a proven reference distinction. |
+| Unsigned `for` conditions always true | `check_stmt.cpp:2793-2826` | Checked root comparisons record `Unsigned_Loop`, including both operand orders and parenthesized conditions. |
 | Invalid declaration in switch suggesting `case:` | `check_stmt.cpp:2256-2262` | Unaudited; may occur alongside an independently rejected declaration. |
-| Untyped float divided or reduced by typed integer | `check_expr.cpp:4774-4795` | Unmodeled; the final barrier currently prevents false completion. Both constant and invalid exact-value variants have distinct warning text. |
+| Untyped float divided or reduced by typed integer | `check_expr.cpp:4774-4795` | Unmodeled; the observed reproducer stops earlier at binary checking. Both constant and invalid exact-value variants have distinct warning text. |
 | Redundant cast under vet | `check_expr.cpp:4107-4124`, `4251` | Partial fail-closed handling: represented cast paths stop uncovered when cast vet is enabled; applicability and all paths are unaudited. |
 | Implicit context allocator argument under vet | `check_expr.cpp:7175-7195` | Unaudited; omitted defaults and procedure-group trial policy both affect applicability. |
 | Conjunctive `where` clause under style vet | `check_expr.cpp:7599-7608` | Unaudited; generic instantiation and file-specific vet policy affect applicability. |
 | Global `when` shadowing under vet | `checker_global.cpp:559-605` | Unaudited; selected conditional sources and file scopes determine applicability. |
 | Boolean bit-field style warning | `check_type.cpp:1378-1401` | Not reachable: the block is disabled by `#if 0` in the selected reference. |
 | Default on a directly written type parameter | `check_type.cpp:3151-3154` | Resolved `typeid` parameter defaults record `Typeid_Default` in ordinary and deferred generic signatures. The old production checker has a separate implementation. |
+| Distinct vector | `check_decl.cpp:481-492` | A nominal distinct SIMD declaration records `Distinct_SIMD`. SOA-pointer cases remain unaudited. |
+| Procedure body with `none` convention | `check_decl.cpp:2386-2391` | A checked body records `Procedure_None`; runtime-package exclusion remains conservative. |
+| Direct constant shadow of named result | `checker.cpp:2164-2170` | A constant in the direct body scope records `Named_Result_Shadow` when its name matches a result. |
+| Import cycle | `checker.cpp:6393-6399` | `Import_Cycle` records an actual cycle edge after the complete supplied import graph is bound. |
+| Nonassignment loop post | `check_stmt.cpp:2829-2834` | A checked nonassignment post records `Loop_Post`. |
+| Map/bit-set iteration name ambiguous with membership | `check_stmt.cpp:1895-1905`, `1952-1962` | A matching single outer binding records `Loop_Membership_Shadow`. |
+| Distinct Boolean logical result | `check_expr.cpp:4831-4834` | A checked logical operation with a distinct Boolean operand records `Logical_Distinct`. |
 
 Independent single-file reference checks with `-thread-count:1` confirmed
 warnings and exit status 0 for a `[512][513]u8` local, a `for` condition
 comparing a `u8` local with zero, and an untyped `1.0` divided by an `int`
-local. With the attested profile `11`, the first two programs reach the final
-`File` barrier; the division example stops earlier at a `Binary_Expression`.
+local. With the attested profile `11`, the first two programs now record their
+respective obligations; the division example stops earlier at a `Binary_Expression`.
 These observations do not establish completeness for adjacent forms.
 
 This table does not classify the remaining errors or vet/style paths. A

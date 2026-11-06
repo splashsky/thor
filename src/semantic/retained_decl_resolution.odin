@@ -447,7 +447,7 @@ retained_resolve_declaration_internal :: proc(input: Retained_Check_Input, symbo
 	}
 	if type_node == 0 && artifact.symbols[int(symbol) - 1].kind == .Constant &&
 	   (nominal_type || retained_type_constructor(type_shape.kind)) {
-		return retained_resolve_constructed_type_declaration(declaration_input, index, type_root, nominal_type, report, constructing_type)
+		return retained_resolve_constructed_type_declaration(declaration_input, index, type_root, value_node, nominal_type, report, constructing_type)
 	}
 	destination := Type_ID(0)
 	if type_node != 0 {
