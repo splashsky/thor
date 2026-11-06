@@ -19,6 +19,7 @@ retained_enum_set_membership_infers_and_folds :: proc(t: ^testing.T) {
 		{false, false, false, true, false, true, "1"},
 		{true, true, false, true, false, true, "4"},
 		{false, false, true, true, true, false, "0"},
+		{true, true, true, true, true, false, "0"},
 	}) {
 		op_text := "not_in" if example.invert else "in"
 		spelling: string
@@ -27,6 +28,7 @@ retained_enum_set_membership_infers_and_folds :: proc(t: ^testing.T) {
 		} else {
 			spelling = ".A not_in s" if example.invert else ".A in s"
 		}
+
 		snapshot, snapshot_error := source.create_snapshot(1, "input", spelling, context.allocator)
 		if !testing.expect_value(t, snapshot_error, source.Error.None) {return}
 		left_end: u64 = 4 if example.wrapped else 2
@@ -117,7 +119,9 @@ retained_enum_set_membership_infers_and_folds :: proc(t: ^testing.T) {
 		report: Uncovered_Report
 		result, error := check_retained_expression(input, &report)
 		if example.runtime {
-			testing.expect_value(t, error, Error.Uncovered_Construct)
+			testing.expect_value(t, error, Error.None)
+			testing.expect_value(t, result.mode, Addressing_Mode.Value)
+			testing.expect_value(t, result.exact, Exact_ID(0))
 		} else {
 			testing.expect_value(t, error, Error.None)
 			testing.expect_value(t, result.mode, Addressing_Mode.Constant)

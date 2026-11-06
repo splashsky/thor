@@ -10,43 +10,47 @@ retained_enum_set_membership :: proc(
 	checker := (^Retained_Checker_Data)(input.checker)
 	diagnostic_start := 0
 	if input.diagnostics != nil {diagnostic_start = input.diagnostics.message_count}
-	implicit, implicit_error := retained_is_implicit_selector(input.tree, left_id)
-	if implicit_error != .None {return {}, implicit_error}
-	left, right: Retained_Operand
-	if !implicit {
-		nested := input
-		nested.node, nested.expected_type = left_id, 0
-		error: Error
-		left, error = check_retained_expression(nested, report)
-		if error != .None {return {}, error}
-	}
 	nested := input
 	nested.node, nested.expected_type = right_id, 0
-	error: Error
-	right, error = check_retained_expression(nested, report)
+	right, error := check_retained_expression(nested, report)
 	if error != .None {return {}, error}
-	if right.mode != .Constant || right.type == 0 {return retained_expr_uncovered(input, report)}
+	if right.type == 0 {return retained_expr_uncovered(input, report)}
 	base, base_error := retained_underlying_type(checker.artifact, right.type)
 	if base_error != .None {return {}, base_error}
 	set, set_error := type_info(checker.artifact, base)
 	if set_error != .None {return {}, set_error}
-	if set.kind != .Bit_Set || !set.retained_bit_set || set.retained_bit_set_range {
+	if set.kind == .Pointer {
+		base, base_error = retained_underlying_type(checker.artifact, set.elem_a)
+		if base_error != .None {return {}, base_error}
+		set, set_error = type_info(checker.artifact, base)
+		if set_error != .None {return {}, set_error}
+	}
+	if set.kind != .Bit_Set || !set.retained_bit_set || set.elem_a == 0 {
 		return retained_expr_uncovered(input, report)
 	}
+	nested.node, nested.expected_type = left_id, set.elem_a
+	left, left_error := check_retained_expression(nested, report)
+	if left_error != .None {return {}, left_error}
+	if left.type == 0 || !retained_call_diagnostics_clean(input, diagnostic_start) {
+		return retained_expr_uncovered(input, report)
+	}
+	context_name := "bit_set 'not_in'" if invert else "bit_set 'in'"
+	left, error = retained_check_assignment(nested, left, set.elem_a, context_name, false, report)
+	if error != .None {return {}, error}
+	if left.mode == .Invalid {return {mode = .Invalid, provenance = {input.node, node.span}}, .None}
+	if right.mode != .Constant || left.mode != .Constant {
+		if (right.mode != .Constant && right.mode != .Value && right.mode != .Variable && right.mode != .Context) ||
+		   (left.mode != .Constant && left.mode != .Value && left.mode != .Variable && left.mode != .Context) {
+			return retained_expr_uncovered(input, report)
+		}
+		result_type, type_error := retained_untyped_basic(checker.artifact, .Bool)
+		if type_error != .None {return {}, type_error}
+		return {mode = .Value, type = result_type, provenance = {input.node, node.span}}, .None
+	}
+	if set.retained_bit_set_range {return retained_expr_uncovered(input, report)}
 	is_enum, enum_error := retained_complete_enum_operand(checker.artifact, {mode = .Constant, type = set.elem_a})
 	if enum_error != .None {return {}, enum_error}
 	if !is_enum {return retained_expr_uncovered(input, report)}
-	if implicit {
-		nested.node, nested.expected_type = left_id, set.elem_a
-		left, error = check_retained_expression(nested, report)
-		if error != .None {return {}, error}
-	}
-	if left.mode != .Constant || left.type == 0 || !retained_call_diagnostics_clean(input, diagnostic_start) {
-		return retained_expr_uncovered(input, report)
-	}
-	equal, equal_error := types_equal(checker.artifact, left.type, set.elem_a)
-	if equal_error != .None {return {}, equal_error}
-	if !equal {return retained_expr_uncovered(input, report)}
 	if left.exact == 0 || u64(left.exact) > u64(len(checker.values)) ||
 	   right.exact == 0 || u64(right.exact) > u64(len(checker.values)) {return {}, .Invalid_Constant}
 	element := checker.values[int(left.exact) - 1].value
