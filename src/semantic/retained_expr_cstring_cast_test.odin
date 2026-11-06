@@ -44,9 +44,9 @@ retained_runtime_cstring_cast_keeps_helper :: proc(t: ^testing.T) {
 			testing.expect_value(t, dependency.symbol, helper)
 			testing.expect_value(t, dependency.reason, Retention_Dependency_Reason.Runtime_Support)
 		}
-		root, root_error := retention_root_at(f.artifact, 0)
+		root_count, root_error := retention_root_count(f.artifact)
 		testing.expect_value(t, root_error, Error.None)
-		testing.expect_value(t, root.symbol, helper)
+		testing.expect_value(t, root_count, 0)
 	}
 }
 

@@ -135,7 +135,7 @@ retained_float_cast_helpers :: proc(input: Retained_Check_Input, report: ^Uncove
 }
 
 @(private="package")
-retained_cast_runtime_helpers :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, identities: []Retained_Runtime_Entity) -> Error {
+retained_cast_runtime_helpers :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, identities: []Retained_Runtime_Entity, required := true) -> Error {
 	if len(identities) > 3 {return .Invalid_Value}
 	node, error := retained_check_node(input, report)
 	if error != .None {return error}
@@ -167,8 +167,10 @@ retained_cast_runtime_helpers :: proc(input: Retained_Check_Input, report: ^Unco
 		helpers[index] = helper
 	}
 	for helper in helpers[:len(identities)] {
-		if root_error := artifact_record_retention_root(data.artifact, {symbol = helper, reason = .Required, span = node.span}); root_error != .None {
-			return root_error
+		if required {
+			if root_error := artifact_record_retention_root(data.artifact, {symbol = helper, reason = .Required, span = node.span}); root_error != .None {
+				return root_error
+			}
 		}
 		if input.retention_owner != 0 {
 			if dependency_error := artifact_record_retention_dependency(data.artifact, {
@@ -202,7 +204,7 @@ retained_cast_value :: proc(input: Retained_Check_Input, report: ^Uncovered_Repo
 			}
 			identity := Retained_Runtime_Entity.CString_To_String
 			if from_kind == .CString16 {identity = .CString16_To_String16}
-			if helper_error := retained_cast_runtime_helpers(input, report, {identity}); helper_error != .None {
+			if helper_error := retained_cast_runtime_helpers(input, report, {identity}, false); helper_error != .None {
 				return {}, helper_error
 			}
 			result := operand
