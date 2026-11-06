@@ -27,12 +27,22 @@ retained_stmt_labeled :: proc(input: Retained_Check_Input, report: ^Uncovered_Re
 	name_node, name_node_error := syntax.node(input.tree, name)
 	colon_node, colon_node_error := syntax.node(input.tree, colon)
 	view, view_error := source.view(input.snapshot)
-	if extra_error != .None || extra != 0 || name_node_error != .None || name_node.kind != .Name ||
+	if extra_error != .None || extra != 0 || name_node_error != .None ||
 	   colon_node_error != .None || colon_node.kind != .Operator || view_error != .None ||
 	   name_node.span.end < name_node.span.start || name_node.span.end > u64(len(view.text)) ||
 	   u64(colon_node.tokens.end) != u64(colon_node.tokens.start) + 1 {return .Invalid_Value}
 	token, token_error := syntax.token(input.tree, colon_node.tokens.start)
 	if token_error != .None || token.kind != .Colon || token.span != colon_node.span {return .Invalid_Value}
+	if name_node.kind != .Name {
+		if input.diagnostics == nil {return retained_uncovered_node(input, report)}
+		if error := retained_record_diagnostic(input.diagnostics, diagnostic.Message{
+			code = "SEM021", severity = .Error, primary = name_node.span,
+			message = "A label's name must be an identifier",
+		}); error != .None {return error}
+		nested := input
+		nested.node = target
+		return check_retained_statement(nested, report)
+	}
 	text := view.text[int(name_node.span.start):int(name_node.span.end)]
 	if text == "" {return retained_uncovered_node(input, report)}
 	if text == "_" {

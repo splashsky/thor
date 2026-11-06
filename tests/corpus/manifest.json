@@ -28584,6 +28584,36 @@
       }
     },
     {
+      "id": "label_name_group_wrapped",
+      "category": "labeled_statement_rejection",
+      "path": "cases/label_name_group_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "A label's name must be an identifier",
+      "diagnostic_position": {"offset": 32, "line": 4, "column": 2}
+    },
+    {
+      "id": "label_name_number_wrapped",
+      "category": "labeled_statement_rejection",
+      "path": "cases/label_name_number_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "A label's name must be an identifier",
+      "diagnostic_position": {"offset": 32, "line": 4, "column": 2}
+    },
+    {
+      "id": "label_name_selector_wrapped",
+      "category": "labeled_statement_rejection",
+      "path": "cases/label_name_selector_wrapped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "A label's name must be an identifier",
+      "diagnostic_position": {"offset": 32, "line": 4, "column": 2}
+    },
+    {
       "id": "label_name_blank",
       "category": "labeled_statement_rejection",
       "path": "cases/label_name_blank",

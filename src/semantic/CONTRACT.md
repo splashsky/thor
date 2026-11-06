@@ -6291,7 +6291,9 @@ nearest lexical exit and enclosing labeled loops for missing-return recovery,
 stopping at inline-loop and procedure boundaries. Unresolved ordinary labeled
 branches do not. Blank label declarations report at the declaration and
 introduce no binding; blank branch labels report the ordinary blank-value
-diagnostic without lookup. A label used as an expression reports at the
+diagnostic without lookup. A non-identifier label expression reports at the
+expression, introduces no binding, and still checks the attached statement.
+A label used as an expression reports at the
 identifier and yields an invalid operand. The attached statement remains checked. When a resolved target is inside a
 defer, the branch records the reference's labeled-defer diagnostic at the
 label. Type-switch cases participate in the same branch resolution: a break
