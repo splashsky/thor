@@ -1780,6 +1780,7 @@ graph_retained_test_list :: proc(path: string, entries: []platform.Directory_Ent
 	   path != "/retained-multipointer-index-negative" && path != "/retained-multipointer-index-negative-wrapped" &&
 	   path != "/retained-cold-procedure" && path != "/retained-cold-procedure-wrapped" &&
 	   path != "/retained-cold-invalid" && path != "/retained-cold-invalid-wrapped" &&
+	   path != "/retained-local-bodyless" && path != "/retained-local-bodyless-wrapped" &&
 	   path != "/retained-nil-comparison-invalid" && path != "/retained-nil-comparison-invalid-wrapped" &&
 	   path != "/retained-nil-comparison-ordered" && path != "/retained-nil-comparison-ordered-wrapped" &&
 	   path != "/retained-probe-unnamed" && path != "/retained-probe-unnamed-wrapped" &&
@@ -2558,6 +2559,10 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 		text = "package p\nouter :: proc \"contextless\" () {@(cold=1) local :: proc \"contextless\" () {}; local()}\n"
 	case "/retained-cold-invalid-wrapped/a.odin":
 		text = "package p\nouter :: (proc \"contextless\" () {@(cold=(1)) local :: (proc \"contextless\" () {}); (local)()})\n"
+	case "/retained-local-bodyless/a.odin":
+		text = "package p\nouter :: proc \"contextless\" () {work(1); work :: proc \"contextless\" (v:int) ---}\n"
+	case "/retained-local-bodyless-wrapped/a.odin":
+		text = "package p\nouter :: (proc \"contextless\" () {(work)((1)); work :: (proc \"contextless\" (v:(int)) ---)})\n"
 	case "/retained-nil-comparison-wrapped/a.odin":
 		text = "package p\nE :: (enum {A,B})\nf :: (proc \"contextless\" (value:(^(int))) -> (bool) {return ((value) == (nil))})\ng :: (proc \"contextless\" (value:([](int))) -> (bool) {return ((nil) != (value))})\nh :: (proc \"contextless\" (value:(E)) -> (bool) {return ((value) == (nil))})\n"
 	case "/retained-nil-comparison-invalid/a.odin":
@@ -3222,6 +3227,7 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 	     "/retained-multipointer-index-negative/b.odin", "/retained-multipointer-index-negative-wrapped/b.odin",
 	     "/retained-cold-procedure/b.odin", "/retained-cold-procedure-wrapped/b.odin",
 	     "/retained-cold-invalid/b.odin", "/retained-cold-invalid-wrapped/b.odin",
+	     "/retained-local-bodyless/b.odin", "/retained-local-bodyless-wrapped/b.odin",
 	     "/retained-nil-comparison-invalid/b.odin", "/retained-nil-comparison-invalid-wrapped/b.odin",
 	     "/retained-nil-comparison-ordered/b.odin", "/retained-nil-comparison-ordered-wrapped/b.odin",
 	     "/retained-probe-unnamed/b.odin", "/retained-probe-unnamed-wrapped/b.odin",
@@ -4402,6 +4408,28 @@ graph_retained_program_checks_cold_procedures :: proc(t: ^testing.T) {
 			testing.expect_value(t, result.first.start, u64(45))
 			testing.expect_value(t, result.first.end, u64(53))
 		}
+	}
+}
+
+@(test)
+graph_retained_program_reports_bodyless_local_procedures :: proc(t: ^testing.T) {
+	for example in ([?]struct {path: string, offset: u64}{
+		{"/retained-local-bodyless", 51}, {"/retained-local-bodyless-wrapped", 56},
+	}) {
+		fs := platform.File_System{graph_retained_test_list, graph_retained_test_read, graph_test_canonical, platform.hash_bytes}
+		graph := graph_create(fs, context.allocator)
+		defer graph_free(&graph)
+		graph.options.no_entry_point = true
+		budget := diagnostic.Budget{limit = 36}
+		graph.budget = &budget
+		graph_prepare(&graph, platform.Environment{graph_test_environment}, "/libs", example.path, nil)
+		if !graph.tool_failure {graph_load(&graph, ".odin", Build_Config{"windows", "amd64"}, true)}
+		if !testing.expect(t, !graph.tool_failure && !graph_retained_has_error(&graph)) {return}
+		result, error := graph_retained_program(&graph, default_check_description(), context.allocator)
+		testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
+		testing.expect_value(t, result.stage, semantic.Retained_Program_Stage.Bodies)
+		testing.expect_value(t, result.first.start, example.offset)
+		testing.expect_value(t, result.first.end, example.offset)
 	}
 }
 

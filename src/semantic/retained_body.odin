@@ -153,7 +153,7 @@ retained_check_prepared_body :: proc(input: Retained_Check_Input, signature: Typ
 	}
 	for index in 0..<len(lexical.procedures) {
 		procedure := lexical.procedures[index]
-		if procedure.checked {continue}
+		if procedure.checked || procedure.body == 0 {continue}
 		before := 0
 		if procedure.input.diagnostics != nil {before = procedure.input.diagnostics.message_count}
 		if body_error := retained_check_prepared_body(procedure.input, procedure.signature, procedure.body, procedure.scope, report); body_error != .None {

@@ -42,8 +42,26 @@ retained_expr_procedure :: proc(input: Retained_Check_Input, report: ^Uncovered_
 			if attribute_error != .None {return {}, attribute_error}
 		}
 	}
-	signature, body, signature_error := retained_prepare_procedure_literal_signature(input, report)
+	signature, body, signature_error := retained_prepare_procedure_literal_signature(input, report, allow_bodyless = true)
 	if signature_error != .None {return {}, signature_error}
+	if body == 0 {
+		if !found || entry.declaring_scope != input.scope || entry.state != .Resolving || input.diagnostics == nil {
+			return retained_expr_uncovered(input, report)
+		}
+		type_node := syntax.Node_ID(0)
+		value, value_error := retained_declaration_value_node(input, entry.collected, &type_node, report)
+		if value_error != .None {return {}, value_error}
+		procedure, _, procedure_error := retained_procedure_value(input, value, report)
+		if procedure_error != .None {return {}, procedure_error}
+		if type_node != 0 || procedure != input.node {return retained_expr_uncovered(input, report)}
+		span, span_error := symbol_span(data.artifact, input.retention_owner)
+		if span_error != .None {return {}, span_error}
+		point := source.Span{span.file, span.start, span.start}
+		if diagnostic_error := retained_record_diagnostic(input.diagnostics, diagnostic.Message{
+			code = "SEM070", severity = .Error, primary = point,
+			message = "Only a foreign procedure cannot have a body",
+		}); diagnostic_error != .None {return {}, diagnostic_error}
+	}
 	artifact, artifact_error := artifact_data(data.artifact)
 	if artifact_error != .None {return {}, artifact_error}
 	if signature == 0 || u64(signature) > u64(len(artifact.types)) {return {}, .Invalid_Type}
@@ -57,10 +75,14 @@ retained_expr_procedure :: proc(input: Retained_Check_Input, report: ^Uncovered_
 			return {}, cold_error
 		}
 	}
-	scope, scope_error := artifact_scope(data.artifact, input.scope, .Nested)
-	if scope_error != .None {return {}, scope_error}
-	if binding_error := retained_body_bind_signature(input, signature, scope); binding_error != .None {
-		return {}, binding_error
+	scope := Scope_ID(0)
+	if body != 0 {
+		scope_error: Error
+		scope, scope_error = artifact_scope(data.artifact, input.scope, .Nested)
+		if scope_error != .None {return {}, scope_error}
+		if binding_error := retained_body_bind_signature(input, signature, scope); binding_error != .None {
+			return {}, binding_error
+		}
 	}
 	if parent.procedures == nil {
 		entries, allocation_error := make([dynamic]Retained_Lexical_Procedure, 0, 0, input.scratch)
@@ -307,7 +329,7 @@ retained_prepare_procedure_signature :: proc(input: Retained_Check_Input, report
 }
 
 @(private="package", require_results)
-retained_prepare_procedure_literal_signature :: proc(input: Retained_Check_Input, report: ^Uncovered_Report) -> (Type_ID, syntax.Node_ID, Error) {
+retained_prepare_procedure_literal_signature :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, allow_bodyless := false) -> (Type_ID, syntax.Node_ID, Error) {
 	node, error := retained_check_node(input, report)
 	if error != .None {return 0, 0, error}
 	if node.kind != .Procedure_Expression {return 0, 0, retained_uncovered_node(input, report)}
@@ -333,7 +355,17 @@ retained_prepare_procedure_literal_signature :: proc(input: Retained_Check_Input
 		body_node, body_node_error = syntax.node(input.tree, body)
 		if body_node_error != .None {return 0, 0, .Invalid_Value}
 	}
-	if body_node.kind != .Block_Statement {return 0, 0, retained_uncovered_node(input, report)}
+	if body_node.kind != .Block_Statement {
+		if !allow_bodyless || body_node.kind != .Operator || body_node.tokens.end != body_node.tokens.start + 1 {
+			return 0, 0, retained_uncovered_node(input, report)
+		}
+		marker, marker_error := syntax.token(input.tree, body_node.tokens.start)
+		if marker_error != .None {return 0, 0, .Invalid_Value}
+		if marker.kind != .Undefined || marker.span != body_node.span {
+			return 0, 0, retained_uncovered_node(input, report)
+		}
+		body = 0
+	}
 
 	operator, operator_error := syntax.first_child(input.tree, signature)
 	if operator_error != .None || operator == 0 {return 0, 0, .Invalid_Value}

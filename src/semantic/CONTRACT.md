@@ -6346,6 +6346,12 @@ all queued bodies succeed. Unproved signatures fail closed. Anonymous missing-re
 findings omit the procedure name; directly named lexical procedure declarations
 use their declared name. Prepared scopes and signature types remain artifact
 owned even if checking fails.
+For a named lexical procedure whose non-polymorphic signature is resolved but
+whose body is absent, the checker records the reference diagnostic at the name
+point and keeps its signature usable for subsequent checking. Its association
+has no body or body scope and is never treated as checked-body or lowering
+evidence. Without a diagnostic sink, or when the signature is unproved, it
+remains uncovered.
 Local procedure declarations are collected with other forward-visible
 constants. Their registered signatures are procedure values while their
 bodies are queued; they are compile-time declarations, not executable
