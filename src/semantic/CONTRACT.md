@@ -5573,6 +5573,9 @@ lookup, generic value-error recovery, postfix optional-exit composition, and
 discarded type-valued optional exits record `Local_Attribute`,
 `Deferred_Forward_Name`, `Generic_Value_Recovery`,
 `Postfix_Exit_Parentheses`, and `Optional_Type_Statement` respectively.
+False generic procedure or record `where` conditions record
+`Generic_Where_False` while reference repetition of their diagnostic remains
+unproven; the probe does not transport a worker-count proof.
 The distinct-type, logical and convention obligations are
 conservative; they do not themselves publish a diagnostic.
 Other scope-usage obligations remain separate. Ledger allocation uses the

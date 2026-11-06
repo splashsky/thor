@@ -471,16 +471,24 @@ retained_generic_private_where_evaluates_bindings :: proc(t: ^testing.T) {
 	input := retained_generic_syntax_test_input(fixture)
 	input.diagnostics = &sink
 	input.number_reader = {decode = retained_generic_syntax_test_number}
+	checker_data := (^Retained_Checker_Data)(input.checker)
+	checker_data.program_obligations = make([dynamic]Retained_Program_Obligation, 0, 0, context.allocator)
+	checker_data.program_obligations_enabled = true
 	report: Uncovered_Report
 	caller := source.Span{1, 0, 1}
 	valid, error := retained_check_polymorphic_where(input, 2, bindings[:], fixture.snapshot, caller, &report)
 	testing.expect_value(t, error, Error.None)
 	testing.expect(t, valid)
 	testing.expect_value(t, sink.message_count, 0)
+	testing.expect_value(t, len(checker_data.program_obligations), 0)
 	bindings[0].count = 3
 	valid, error = retained_check_polymorphic_where(input, 2, bindings[:], fixture.snapshot, caller, &report)
 	testing.expect_value(t, error, Error.None)
 	testing.expect_value(t, valid, false)
+	if testing.expect_value(t, len(checker_data.program_obligations), 1) {
+		testing.expect_value(t, checker_data.program_obligations[0].kind, "Generic_Where_False")
+		testing.expect_value(t, checker_data.program_obligations[0].span, source.Span{1, 12, 17})
+	}
 	if testing.expect_value(t, sink.message_count, 1) {
 		testing.expect_value(t, messages[0].message, "'where' clause evaluated to false:\n\tN < 3")
 		testing.expect_value(t, messages[0].primary, source.Span{1, 12, 17})

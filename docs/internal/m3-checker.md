@@ -19,6 +19,11 @@ the contract.
 - The user approved replacing the final barrier with a graph-scoped obligations
   ledger and a completed result when no uncovered construct or outstanding
   obligation remains. This is a planner decision, not a production switch.
+- False generic `where` diagnostics retain `Generic_Where_False` until
+  reference repetition under worker scheduling is modeled. In repeated
+  reference runs, the existing `m3generics_proc_where_count_false` and
+  `_wrapped` fixtures emitted either one or two copies with default threading;
+  repeated single-thread runs emitted one.
   The diagnostic audit remains a switch requirement; see
   [the diagnostic audit](m3-diagnostic-audit.md).
 - The single switch ("m3-switch") happens once retained coverage includes every

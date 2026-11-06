@@ -50,6 +50,7 @@ proof that the selected source matches the binary.
 | Distinct Boolean logical result | `check_expr.cpp:4831-4834` | A checked logical operation with a distinct Boolean operand records `Logical_Distinct`. |
 | Discarded invalid-arity trap/unreachable call | `check_stmt.cpp:2458-2467` | Records `Diverging_Arity_Result` when its result is not consumed. |
 | Nonconstant polymorphic value recovery | `check_type.cpp:3374-3380` | Records `Generic_Value_Recovery` when the nonconstant-value diagnostic is produced. |
+| False generic `where` condition | `check_expr.cpp`, `check_type.cpp` generic instantiation | Records `Generic_Where_False`: reference runs with default threading repeated the condition/definitions nondeterministically, while single-thread runs did not. The retained graph does not receive a worker-count proof. |
 | Local variable attributes outside represented policies | `checker.cpp:5258-5259` | Records `Local_Attribute` for a local attribute outside the represented storage/tag policies. |
 | Deferred local forward references | `check_stmt.cpp:2899-2902` | A checked local name declared after its use within a defer records `Deferred_Forward_Name`. |
 | Unparenthesized postfix exit composition | `parser.cpp:3934-3941` | A checked exit directly used by a postfix expression records `Postfix_Exit_Parentheses`. |

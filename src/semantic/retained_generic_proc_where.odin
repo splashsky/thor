@@ -30,6 +30,9 @@ retained_generic_proc_where_false :: proc(input: Retained_Check_Input, condition
 	   node.span.end < node.span.start || node.span.end - node.span.start > u64((max(int) - 64) / 3) {
 		return .Invalid_Value
 	}
+	if error := retained_program_record_obligation(input.checker, "Generic_Where_False", node.span, node.kind); error != .None {
+		return error
+	}
 	if input.diagnostics.message_count < 0 || input.diagnostics.message_count > len(input.diagnostics.messages) {
 		return .Invalid_Value
 	}
