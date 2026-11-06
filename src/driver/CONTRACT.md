@@ -168,6 +168,13 @@ contains the program result, rendered source/graph errors or an explicit
 tool-failure status; an invalid selected target-feature list produces a
 distinct uncovered-configuration status. It never converts any of these into a successful
 compilation or invokes a compiler.
+An uncovered diagnostic obligation uses status 5 in the existing 29-byte
+little-endian result header, followed by five little-endian `u32` values:
+the UTF-8 byte lengths of the source path, obligation kind, Thor origin file,
+and origin procedure, then the origin's one-based line number. The four byte
+strings follow in that order. The header carries the source span and syntax
+kind, and its stage is `Completeness`. All strings are nonempty; malformed,
+truncated, or non-UTF-8 records are tool failures.
 With `THOR_M3_BODY_CENSUS` and `THOR_M3_OUTPUT`, the development probe also
 requests the semantic body census and writes a `THBC2` binary record list at
 the specified path. It allocates at most one record per retained graph node;

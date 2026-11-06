@@ -66,6 +66,8 @@ Retained_Program_Result :: struct {
 	first_kind: syntax.Kind,
 	first_builtin: Builtin_ID,
 	first_is_builtin: bool,
+	obligation_kind: string,
+	origin: Retained_Uncovered_Origin,
 }
 
 Retained_Body_Census_Record :: struct {
@@ -103,6 +105,45 @@ retained_program_record_obligation :: proc(checker: Retained_Checker, kind: stri
 	append(&data.program_obligations, Retained_Program_Obligation{
 		kind, span, node_kind, {origin.file_path, origin.procedure, origin.line},
 	})
+	return .None
+}
+
+@(private="package", require_results)
+retained_program_unsigned_loop :: proc(input: Retained_Check_Input, node: syntax.Node, comparison: Exact_Comparison, left, right: Retained_Operand) -> Error {
+	if comparison != .Greater_Equal && comparison != .Less_Equal {return .None}
+	unsigned := left if comparison == .Greater_Equal else right
+	zero := right if comparison == .Greater_Equal else left
+	if zero.mode != .Constant || zero.exact == 0 {return .None}
+	data := (^Retained_Checker_Data)(input.checker)
+	if u64(zero.exact) > u64(len(data.values)) {return .Invalid_Value}
+	value := data.values[int(zero.exact) - 1].value
+	if value.kind != .Integer {return .None}
+	expected := Exact_Value{kind = .Integer, components = {{kind = .Integer, text = "0"}, {}, {}, {}}}
+	is_zero, zero_error := exact_compare(.Equal, value, expected, input.scratch)
+	if zero_error != .None {return zero_error}
+	if !is_zero {return .None}
+	base, base_error := retained_underlying_type(data.artifact, unsigned.type)
+	if base_error == .Uncovered_Construct || base_error == .Unresolved || base_error == .Invalid_Kind {
+		return retained_program_record_obligation(input.checker, "Unsigned_Loop", node.span, .Binary_Expression)
+	}
+	if base_error != .None {return base_error}
+	info, info_error := type_info(data.artifact, base)
+	if info_error != .None {return info_error}
+	if info.kind == .Enum {
+		base, base_error = retained_underlying_type(data.artifact, info.elem_a)
+		if base_error != .None {return base_error}
+		info, info_error = type_info(data.artifact, base)
+		if info_error != .None {return info_error}
+	}
+	is_unsigned := info.kind == .Integer && !info.signed
+	if info.kind == .Basic {
+		#partial switch info.basic.typed {
+		case .U8, .Byte, .U16, .U32, .U64, .U128, .Uint, .Uintptr,
+		     .U16le, .U32le, .U64le, .U128le, .U16be, .U32be, .U64be, .U128be:
+			is_unsigned = true
+		}
+	}
+	if is_unsigned {return retained_program_record_obligation(input.checker, "Unsigned_Loop", node.span, .Binary_Expression)}
 	return .None
 }
 
@@ -855,6 +896,13 @@ retained_check_program :: proc(input: Retained_Program_Input) -> (Retained_Progr
 	}
 	if sink.message_count != 0 {
 		return retained_program_recorded(.Completeness, .Call_Expression, &sink, contexts)
+	}
+	if len(checker_data.program_obligations) != 0 {
+		first := checker_data.program_obligations[0]
+		return {
+			stage = .Completeness, first = first.span, first_kind = first.node_kind,
+			obligation_kind = first.kind, origin = first.origin,
+		}, .Uncovered_Construct
 	}
 	root, root_error := syntax.node(input.files[0].tree, 1)
 	if root_error != .None {return {}, .Invalid_Value}

@@ -255,6 +255,12 @@ retained_expr_binary :: proc(input: Retained_Check_Input, report: ^Uncovered_Rep
 	   right.mode == .Type || right.mode == .No_Value || right.mode == .Builtin || right.mode == .Procedure_Group || right.mode == .Generic_Record {
 		return retained_expr_uncovered(input, report)
 	}
+	if data.program_obligations_enabled && data.program_loop_tree == input.tree &&
+	   data.program_loop_node == input.node && is_comparison {
+		if obligation_error := retained_program_unsigned_loop(input, node, comparison, left, right); obligation_error != .None {
+			return {}, obligation_error
+		}
+	}
 	left_basic, left_basic_error := retained_basic_info(data.artifact, left.type)
 	right_basic, right_basic_error := retained_basic_info(data.artifact, right.type)
 	if left_basic_error != .None && left_basic_error != .Invalid_Kind {return {}, left_basic_error}

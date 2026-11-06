@@ -19,7 +19,7 @@ Locations refer to the selected upstream source tree.
 | Deprecated and custom-warning entity use | `checker.cpp:2269-2277` | Unaudited; attribute handling and use-site coverage both require proof. |
 | Disabled `@(init)` procedure warning | `checker.cpp:3218-3257` | Unaudited; do not assume the separately modeled disable-init/fini policy covers this warning. |
 | `size_of(&x)` advisory | `check_builtin.cpp:3119-3128` | Modeled locally by `retained_builtin_query`; whole-program warning publication is not modeled. Parentheses are a proven reference distinction. |
-| Unsigned `for` conditions always true | `check_stmt.cpp:2793-2826` | Unmodeled; the final barrier currently prevents false completion. Both operand orders and parenthesized conditions must be checked. |
+| Unsigned `for` conditions always true | `check_stmt.cpp:2793-2826` | Checked root comparisons record `Unsigned_Loop`, including both operand orders and parenthesized conditions; the final barrier still applies. |
 | Invalid declaration in switch suggesting `case:` | `check_stmt.cpp:2256-2262` | Unaudited; may occur alongside an independently rejected declaration. |
 | Untyped float divided or reduced by typed integer | `check_expr.cpp:4774-4795` | Unmodeled; the final barrier currently prevents false completion. Both constant and invalid exact-value variants have distinct warning text. |
 | Redundant cast under vet | `check_expr.cpp:4107-4124`, `4251` | Partial fail-closed handling: represented cast paths stop uncovered when cast vet is enabled; applicability and all paths are unaudited. |

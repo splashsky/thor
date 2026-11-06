@@ -5530,10 +5530,19 @@ at the same kind and span are idempotent. Temporary generic checkpoints restore
 the recorded prefix on rollback, and speculative checker forks do not share
 the ledger. Ordinary nonstatic, non-thread-local body variables record a
 stack-size obligation when their target-explicit extent is greater than 262144
-bytes or the extent cannot be established. Other scope-usage obligations remain
-separate. Ledger allocation uses the supplied scratch allocator and failure
-propagates; no source or syntax storage is retained. The final barrier remains
-in force and the current result does not publish the ledger.
+bytes or the extent cannot be established. A `for` condition's checked,
+unparenthesized root comparison records an unsigned-loop obligation when its
+unsigned side is compared as greater-or-equal to an exact integer zero, or
+zero is compared as less-or-equal to an unsigned side. The condition is not
+re-evaluated. The graph check temporarily borrows the current tree and node only
+while evaluating that condition and restores the previous state afterward.
+Other scope-usage obligations remain separate. Ledger allocation uses the
+supplied scratch allocator and failure propagates; no source or syntax storage
+is retained. At the final stage the
+first item, if any, is returned as `Uncovered_Construct` with its kind, span,
+syntax kind, and static origin. Kind and origin strings are immutable program
+storage and remain valid after return. With no item the final barrier remains
+in force.
 
 Collection defers conditional and file-level expression checking and retains
 an authenticated inventory of supported foreign blocks, members, conditionals

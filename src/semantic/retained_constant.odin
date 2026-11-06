@@ -60,6 +60,8 @@ Retained_Checker_Data :: struct {
 	entry_point_uses: [dynamic]source.Span,
 	program_obligations: [dynamic]Retained_Program_Obligation,
 	program_obligations_enabled: bool,
+	program_loop_tree: syntax.Tree,
+	program_loop_node: syntax.Node_ID,
 }
 
 @(require_results)

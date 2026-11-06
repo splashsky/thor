@@ -446,6 +446,30 @@ def decode_result(data: bytes, kinds: list[str]) -> dict:
             raise ToolError("The retained probe returned an invalid stdout length.")
         return {"status": "covered", "exit_code": exit_code,
                 "stdout": payload[8:8 + stdout_len], "stderr": payload[8 + stdout_len:]}
+    if status == 5:
+        payload = data[HEADER.size:]
+        if (stage != 9 or kind >= len(kinds) or end < start or not file_id or builtin or is_builtin
+                or len(payload) < 20):
+            raise ToolError("The retained probe returned an invalid obligation record.")
+        lengths = struct.unpack_from("<IIIII", payload)
+        path_size, name_size, file_size, procedure_size, line = lengths
+        if not all(lengths) or sum(lengths[:4]) != len(payload) - 20:
+            raise ToolError("The retained probe returned an invalid obligation payload.")
+        offset = 20
+        values = []
+        try:
+            for size in lengths[:4]:
+                values.append(payload[offset:offset + size].decode("utf-8"))
+                offset += size
+        except UnicodeDecodeError as error:
+            raise ToolError("The retained probe returned a non-UTF-8 obligation.") from error
+        path, name, origin_file, origin_procedure = values
+        if not re.fullmatch(r"[A-Za-z][A-Za-z0-9_]*", name):
+            raise ToolError("The retained probe returned an invalid obligation name.")
+        return {"status": "uncovered", "construct": name, "obligation": name, "stage": stage,
+                "source": path, "file": file_id, "start": start, "end": end, "owner": "compose",
+                "origin_file": origin_file, "origin_procedure": origin_procedure,
+                "origin_line": line, "tool_failure": False}
     if status not in (0, 2) or kind >= len(kinds) or end < start or is_builtin not in (0, 1):
         raise ToolError("The retained probe returned an invalid record.")
     if bool(builtin) != bool(is_builtin) or (status != 0 and is_builtin):

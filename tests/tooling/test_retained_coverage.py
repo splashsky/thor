@@ -431,6 +431,19 @@ class RetainedCoverageTests(unittest.TestCase):
         self.assertEqual((result["status"], result["construct"], result["tool_failure"]),
                          ("uncovered", "Graph_Failure", True))
 
+    def test_obligation_record_preserves_kind_site_and_origin(self):
+        source, kind, file, procedure = b"main.odin", b"Stack_Size", b"checker.odin", b"check_local"
+        data = retained_coverage.HEADER.pack(5, 9, 0, 7, 8, 1, 0, 0)
+        data += struct.pack("<IIIII", len(source), len(kind), len(file), len(procedure), 42)
+        data += source + kind + file + procedure
+        result = retained_coverage.decode_result(data, ["Name"])
+        self.assertEqual((result["status"], result["construct"], result["source"]),
+                         ("uncovered", "Stack_Size", "main.odin"))
+        self.assertEqual((result["origin_file"], result["origin_procedure"], result["origin_line"]),
+                         ("checker.odin", "check_local", 42))
+        with self.assertRaises(ToolError):
+            retained_coverage.decode_result(data[:-1], ["Name"])
+
     def test_checked_output_requires_exact_diagnostics_and_real_reference_result(self):
         payload = struct.pack("<BBHQQIIB", 3, 0, 0, 0, 0, 0, 0, 0) + struct.pack("<iI", 1, 0) + b"diagnostic"
         candidate = retained_coverage.decode_result(payload, ["File"])

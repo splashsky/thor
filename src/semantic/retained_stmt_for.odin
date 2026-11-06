@@ -54,7 +54,14 @@ retained_stmt_for :: proc(input: Retained_Check_Input, report: ^Uncovered_Report
 	}
 	if expression != 0 {
 		nested.node = expression
+		previous_tree, previous_node := data.program_loop_tree, data.program_loop_node
+		if data.program_obligations_enabled {
+			inner, _, inner_error := retained_builtin_unparen(input.tree, expression)
+			if inner_error != .None {return inner_error}
+			data.program_loop_tree, data.program_loop_node = input.tree, inner
+		}
 		operand, check_error := check_retained_expression(nested, report)
+		data.program_loop_tree, data.program_loop_node = previous_tree, previous_node
 		if check_error != .None {return check_error}
 		if operand.mode != .Invalid {
 			if operand.mode == .Type || operand.mode == .No_Value || operand.mode == .Builtin ||

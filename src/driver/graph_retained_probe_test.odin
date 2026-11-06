@@ -442,11 +442,22 @@ graph_retained_write_result :: proc(path: string, graph: ^Package_Graph, status:
 		if error != .None {return false}
 		name = view.name
 	}
-	if len(name) > max(int) - 29 {return false}
-	bytes := make([]u8, 29 + len(name), context.allocator)
-	if len(bytes) != 29 + len(name) {return false}
+	obligation := result.obligation_kind != ""
+	if obligation && (status != 0 || name == "" || result.origin.file == "" ||
+	                  result.origin.procedure == "" || result.origin.line <= 0 ||
+	                  result.first_builtin != 0 || result.first_is_builtin) {return false}
+	if !obligation && result.origin != (semantic.Retained_Uncovered_Origin{}) {return false}
+	size := 29
+	wire_status := status
+	if obligation {size += 20; wire_status = 5}
+	for text in ([?]string{name, result.obligation_kind, result.origin.file, result.origin.procedure}) {
+		if len(text) > max(int) - size || u64(len(text)) > u64(max(u32)) {return false}
+		size += len(text)
+	}
+	bytes := make([]u8, size, context.allocator)
+	if len(bytes) != size {return false}
 	defer delete(bytes)
-	bytes[0], bytes[1] = status, u8(result.stage)
+	bytes[0], bytes[1] = wire_status, u8(result.stage)
 	kind := u16(result.first_kind)
 	bytes[2], bytes[3] = u8(kind & 255), u8(kind >> 8)
 	for i in 0..<8 {
@@ -458,7 +469,17 @@ graph_retained_write_result :: proc(path: string, graph: ^Package_Graph, status:
 	builtin := u32(result.first_builtin)
 	for i in 0..<4 {bytes[24 + i] = u8((builtin >> uint(i * 8)) & 255)}
 	if result.first_is_builtin {bytes[28] = 1}
-	copy(bytes[29:29 + len(name)], transmute([]u8)name)
+	offset := 29
+	if obligation {
+		for length in ([?]int{len(name), len(result.obligation_kind), len(result.origin.file), len(result.origin.procedure)}) {
+			graph_retained_census_uint(bytes, &offset, u64(length), 4)
+		}
+		graph_retained_census_uint(bytes, &offset, u64(result.origin.line), 4)
+	}
+	for text in ([?]string{name, result.obligation_kind, result.origin.file, result.origin.procedure}) {
+		offset += copy(bytes[offset:], transmute([]u8)text)
+	}
+	if offset != len(bytes) {return false}
 	return os.write_entire_file(path, bytes) == nil
 }
 
@@ -591,6 +612,58 @@ graph_retained_warnings_do_not_prevent_program_check :: proc(t: ^testing.T) {
 	graph.findings[0].message.severity = .Error
 	_, rejected := graph_retained_program(&graph, default_check_description(), context.allocator)
 	testing.expect_value(t, rejected, semantic.Error.Invalid_Value)
+}
+
+@(test)
+graph_retained_stack_obligation_blocks_completion :: proc(t: ^testing.T) {
+	fs := platform.File_System{graph_retained_test_list, graph_retained_test_read, graph_test_canonical, platform.hash_bytes}
+	graph := graph_create(fs, context.allocator)
+	defer graph_free(&graph)
+	graph.options.no_entry_point = true
+	budget := diagnostic.Budget{limit = 36}
+	graph.budget = &budget
+	graph_prepare(&graph, platform.Environment{graph_test_environment}, "/libs", "/retained-stack-obligation", nil)
+	if !graph.tool_failure {graph_load(&graph, ".odin", Build_Config{"windows", "amd64"}, true)}
+	if !testing.expect(t, !graph.tool_failure && !graph_retained_has_error(&graph)) {return}
+	result, error := graph_retained_program(&graph, default_check_description(), context.allocator)
+	testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
+	testing.expect_value(t, result.stage, semantic.Retained_Program_Stage.Completeness)
+	testing.expect_value(t, result.obligation_kind, "Stack_Size")
+	testing.expect_value(t, result.first_kind, syntax.Kind.Name)
+	testing.expect_value(t, result.origin.procedure, "retained_stmt_record_local_storage")
+	if !testing.expect(t, result.first.file != 0 && int(result.first.file) <= graph.file_count) {return}
+	view, view_error := source.view(graph.files[int(result.first.file) - 1].unit.snapshot)
+	if !testing.expect_value(t, view_error, source.Error.None) {return}
+	testing.expect_value(t, view.text[int(result.first.start):int(result.first.end)], "x")
+}
+
+@(test)
+graph_retained_unsigned_loop_obligation_uses_checked_operands :: proc(t: ^testing.T) {
+	for example in ([?]struct {path, kind: string}{
+		{"/retained-loop-obligation", "Unsigned_Loop"},
+		{"/retained-loop-reverse", "Unsigned_Loop"},
+		{"/retained-loop-signed", ""},
+		{"/retained-loop-nonzero", ""},
+	}) {
+		fs := platform.File_System{graph_retained_test_list, graph_retained_test_read, graph_test_canonical, platform.hash_bytes}
+		graph := graph_create(fs, context.allocator)
+		graph.options.no_entry_point = true
+		budget := diagnostic.Budget{limit = 36}
+		graph.budget = &budget
+		graph_prepare(&graph, platform.Environment{graph_test_environment}, "/libs", example.path, nil)
+		if !graph.tool_failure {graph_load(&graph, ".odin", Build_Config{"windows", "amd64"}, true)}
+		if !testing.expect(t, !graph.tool_failure && !graph_retained_has_error(&graph)) {
+			graph_free(&graph)
+			return
+		}
+		result, error := graph_retained_program(&graph, default_check_description(), context.allocator)
+		testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
+		testing.expect_value(t, result.obligation_kind, example.kind)
+		if example.kind != "" {
+			testing.expect_value(t, result.first_kind, syntax.Kind.Binary_Expression)
+		}
+		graph_free(&graph)
+	}
 }
 
 @(test)
@@ -1409,6 +1482,8 @@ graph_retained_test_list :: proc(path: string, entries: []platform.Directory_Ent
 	   path != "/retained-order" && path != "/retained-enum" && path != "/retained-census" &&
 	   path != "/retained-census-import" && path != "/retained-directive" && path != "/retained-true-directive" &&
 	   path != "/retained-signatures" && path != "/retained-bodies" && path != "/retained-body-census" &&
+	   path != "/retained-stack-obligation" && path != "/retained-loop-obligation" &&
+	   path != "/retained-loop-signed" && path != "/retained-loop-nonzero" && path != "/retained-loop-reverse" &&
 	   path != "/retained-body-file-policy" && path != "/retained-body-nested-policy" && path != "/retained-shadow" &&
 	   path != "/retained-conditional-shadow" && path != "/retained-using" && path != "/retained-foreign-when" &&
 	   path != "/retained-generic" && path != "/retained-metadata" && path != "/retained-policy" && path != "/retained-asm" && path != "/retained-panic" &&
@@ -3339,6 +3414,21 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 	case "/retained-bodies/a.odin":
 		text = "package p\nempty :: proc() {}\nreturned :: proc() { return }\ndeferred :: proc() { unknown() }\nlocal :: proc() { x := 1; _ = x }\nnested :: proc() { { unknown() } }\n"
 	case "/retained-bodies/b.odin":
+		text = "package p\n"
+	case "/retained-stack-obligation/a.odin":
+		text = "package p\nf :: proc() { x: [512][513]u8; _ = x }\n"
+	case "/retained-stack-obligation/b.odin":
+		text = "package p\n"
+	case "/retained-loop-obligation/a.odin":
+		text = "package p\nf :: proc() { x: u8; for (x >= (0)) { break } }\n"
+	case "/retained-loop-signed/a.odin":
+		text = "package p\nf :: proc() { x: int; for x >= 0 { break } }\n"
+	case "/retained-loop-reverse/a.odin":
+		text = "package p\nf :: proc() { x: u8; for 0 <= x { break } }\n"
+	case "/retained-loop-nonzero/a.odin":
+		text = "package p\nf :: proc() { x: u8; for x >= 1 { break } }\n"
+	case "/retained-loop-obligation/b.odin", "/retained-loop-signed/b.odin",
+	     "/retained-loop-nonzero/b.odin", "/retained-loop-reverse/b.odin":
 		text = "package p\n"
 	case "/retained-body-census/a.odin":
 		text = "package p\nfirst :: proc() { #assert(false); unknown() }\ndiagnostic :: proc() { #assert(false) }\nclean :: proc() { x := struct {}{}; _ = x }\nsecond :: proc() { x :: []any{}; _ = x }\n"

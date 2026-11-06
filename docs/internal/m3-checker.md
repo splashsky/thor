@@ -23,7 +23,10 @@ the contract.
   force; see [the diagnostic audit](m3-diagnostic-audit.md).
 - The single switch ("m3-switch") happens once retained coverage includes every
   corpus case plus `base:runtime`, `core:fmt` and `examples/demo`, with library
-  bodies checked strictly. At the switch the old checker, its regional parser
+  bodies checked strictly, and the diagnostic audit classifies every reachable
+  reference diagnostic site as modeled, ledgered, or not reachable for the
+  selected check options. Corpus comparison is not proof of compatibility.
+  At the switch the old checker, its regional parser
   entries and the old-checker topic notes in `docs/internal/` are deleted
   together. Until then retained-only corpus cases fail in production
   comparisons; those failures are recorded, never baselined.
@@ -568,7 +571,9 @@ python tools/retained_coverage.py --probe <graph-probe> [--arguments-probe <argu
   crash or timeout remains a tool failure, not a valid rejection.
 - The summary prints status counts, uncovered constructs, and the first-stop
   table `uncovered_by_owner` (top 15 owner/construct pairs, tool failures
-  excluded). Unsupported checking options appear as `Checking_Options`.
+  excluded). Diagnostic obligations appear by kind with their source span and
+  Thor recording origin. Unsupported checking options appear as
+  `Checking_Options`.
 - The record `owner` field is only an instrumentation default: `builtins` for
   a resolved builtin, `decl` for a collection-stage stop, otherwise `compose`.
   It does not say which component must fix the stop.
