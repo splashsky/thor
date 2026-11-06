@@ -67,6 +67,12 @@ retained_enum_selector :: proc(input: Retained_Check_Input, report: ^Uncovered_R
 	if value_type_error != .None {return {}, value_type_error}
 	same_type, same_type_error := types_equal(data.artifact, value_type, enum_type)
 	if same_type_error != .None {return {}, same_type_error}
+	if !same_type && enum_type == type {
+		value_base, base_error := retained_selector_underlying(input, report, value_type)
+		if base_error != .None {return {}, base_error}
+		same_type, same_type_error = types_equal(data.artifact, value_base, type)
+		if same_type_error != .None {return {}, same_type_error}
+	}
 	if !same_type {return retained_expr_uncovered(input, report)}
 	exact, exact_error := retained_enum_member_exact(input.checker, enum_type, symbol)
 	if exact_error != .None {return {}, exact_error}
@@ -87,6 +93,9 @@ retained_missing_implicit_enum :: proc(input: Retained_Check_Input, report: ^Unc
 	defer mem.dynamic_arena_destroy(&arena)
 	scratch := mem.dynamic_arena_allocator(&arena)
 	type_name, named := render_member_nominal(checker.artifact, input.expected_type, scratch)
+	if !named {
+		type_name, named = render_member_type(checker.artifact, input.expected_type, input.description, scratch)
+	}
 	if !named {return retained_expr_uncovered(input, report)}
 	for byte in spelling {if byte >= 128 {return retained_expr_uncovered(input, report)}}
 	close := 0

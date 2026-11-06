@@ -3,7 +3,85 @@ package semantic
 import "../source"
 import "../syntax"
 import "../target"
+import "../diagnostic"
 import "core:testing"
+
+// Reference: m3runtime_compound_bit_set_selector and m3runtime_compound_bit_set_element.
+@(test)
+retained_bit_set_composite_reports_invalid_elements :: proc(t: ^testing.T) {
+	for selector in ([2]bool{true, false}) {
+		text := "{.Missing}" if selector else "{x}"
+		snapshot, source_error := source.create_snapshot(1, "input", text, context.allocator)
+		if !testing.expect_value(t, source_error, source.Error.None) {return}
+		defer source.destroy_snapshot(&snapshot)
+		selector_tokens := [?]syntax.Token{
+			{kind = .Open_Brace, span = {1, 0, 1}}, {kind = .Dot, span = {1, 1, 2}},
+			{kind = .Identifier, span = {1, 2, 9}}, {kind = .Close_Brace, span = {1, 9, 10}},
+			{kind = .EOF, span = {1, 10, 10}},
+		}
+		selector_nodes := [?]syntax.Node{
+			{kind = .File, span = {1, 0, 10}, tokens = {0, 5}},
+			{kind = .Composite_Expression, parent = 1, span = {1, 0, 10}, tokens = {0, 4}},
+			{kind = .Element_List, parent = 2, span = {1, 0, 10}, tokens = {0, 4}},
+			{kind = .Implicit_Selector_Expression, parent = 3, span = {1, 1, 9}, tokens = {1, 3}},
+			{kind = .Operator, parent = 4, span = {1, 1, 2}, tokens = {1, 2}},
+			{kind = .Name, parent = 4, span = {1, 2, 9}, tokens = {2, 3}},
+		}
+		value_tokens := [?]syntax.Token{
+			{kind = .Open_Brace, span = {1, 0, 1}}, {kind = .Identifier, span = {1, 1, 2}},
+			{kind = .Close_Brace, span = {1, 2, 3}}, {kind = .EOF, span = {1, 3, 3}},
+		}
+		value_nodes := [?]syntax.Node{
+			{kind = .File, span = {1, 0, 3}, tokens = {0, 4}},
+			{kind = .Composite_Expression, parent = 1, span = {1, 0, 3}, tokens = {0, 3}},
+			{kind = .Element_List, parent = 2, span = {1, 0, 3}, tokens = {0, 3}},
+			{kind = .Identifier_Expression, parent = 3, span = {1, 1, 2}, tokens = {1, 2}},
+		}
+		tree, tree_error := syntax.create_tree(snapshot, selector_tokens[:] if selector else value_tokens[:],
+		                                      selector_nodes[:] if selector else value_nodes[:], context.allocator)
+		if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
+		defer syntax.destroy_tree(&tree)
+		artifact, artifact_error := create_artifact(context.allocator)
+		if !testing.expect_value(t, artifact_error, Error.None) {return}
+		defer destroy_artifact(&artifact)
+		checker, checker_error := create_retained_checker(artifact, context.allocator)
+		if !testing.expect_value(t, checker_error, Error.None) {return}
+		defer destroy_retained_checker(&checker)
+		universe, _ := artifact_scope(artifact, 0, .Universe)
+		pkg, _ := artifact_scope(artifact, universe, .Package)
+		members, _ := artifact_scope(artifact, pkg, .Block)
+		description := target.windows_amd64()
+		if !testing.expect_value(t, retained_initialize_universe(checker, universe, description, {}), Error.None) {return}
+		integer, _ := retained_typed_basic(artifact, .Int)
+		enum_type, _ := retained_enum_type(artifact, members, integer, description)
+		named, _ := artifact_distinct(artifact, enum_type)
+		_, add_error := retained_enum_add(artifact, enum_type, named, "A", exact_test_int("0"), false, {}, description, context.allocator)
+		if !testing.expect_value(t, add_error, Error.None) {return}
+		if !testing.expect_value(t, retained_enum_finish(artifact, enum_type), Error.None) {return}
+		_, _ = artifact_symbol(artifact, "E", pkg, .Type_Name, named, false, {})
+		set, set_error := retained_enum_bit_set(artifact, named, 0, description, context.allocator)
+		if !testing.expect_value(t, set_error, Error.None) {return}
+		_, binding_error := retained_universe_add((^Retained_Checker_Data)(checker), "x", .Variable, {mode = .Variable, type = integer})
+		if !testing.expect_value(t, binding_error, Error.None) {return}
+		messages: [2]diagnostic.Message
+		message_text: [512]u8
+		notes: [8]string
+		sink := Retained_Diagnostic_Sink{messages = messages[:], text = message_text[:], notes = notes[:]}
+		input := Retained_Check_Input{
+			checker = checker, tree = tree, scope = pkg, node = 2, snapshot = snapshot,
+			description = description, scratch = context.allocator, expected_type = set, diagnostics = &sink,
+		}
+		report: Uncovered_Report
+		value, error := check_retained_expression(input, &report)
+		if !testing.expect_value(t, error, Error.None) {return}
+		testing.expect_value(t, value.mode, Addressing_Mode.Invalid)
+		if !testing.expect_value(t, sink.message_count, 1) {return}
+		expected := "Undeclared name 'Missing' for type 'enum int {A}'" if selector else
+		            "Cannot assign value 'x' of type 'int' to 'E' in a bit_set literal"
+		testing.expect_value(t, messages[0].message, expected)
+		testing.expect_value(t, messages[0].primary, source.Span{1, 2, 9} if selector else source.Span{1, 1, 2})
+	}
+}
 
 // Reference: m3runtime_constant_compound_sequence and m3runtime_constant_compound_simd_short.
 @(test)

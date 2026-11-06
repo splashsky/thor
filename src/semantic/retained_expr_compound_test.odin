@@ -9,10 +9,11 @@ import "core:testing"
 // Reference: m3expr_compound_integer, m3expr_compound_zero,
 // m3expr_compound_zero_option, m3expr_compound_zero_feature,
 // m3expr_compound_overflow, m3numeric_compound_shift,
-// m3numeric_compound_shift_negative, m3numeric_compound_float and m3numeric_wide_compound.
+// m3numeric_compound_shift_negative, m3numeric_compound_float,
+// m3numeric_wide_compound and m3runtime_compound_bit_set.
 @(test)
 retained_compound_binary_preserves_rhs_and_real_spans :: proc(t: ^testing.T) {
-	RHS_Kind :: enum {Untyped, Mismatch, Matching, Runtime, Unsigned_Runtime, Float_Runtime, Float_Untyped, Wide_Value, Wide_Runtime}
+	RHS_Kind :: enum {Untyped, Mismatch, Matching, Runtime, Unsigned_Runtime, Float_Runtime, Float_Untyped, Wide_Value, Wide_Runtime, Set_Constant, Set_Runtime, Set_Mismatch}
 	for example in ([?]struct {
 		text: string,
 		operator: syntax.Token,
@@ -44,6 +45,14 @@ retained_compound_binary_preserves_rhs_and_real_spans :: proc(t: ^testing.T) {
 		{"x/=y", {kind = .Divide_Assign}, "0", .Untyped, .Zero, "", .None, false},
 		{"x+=y", {kind = .Add_Assign}, "128", .Untyped, .Unspecified, "", .Uncovered_Construct, false},
 		{"x+=y", {kind = .Add_Assign}, "1", .Mismatch, .Unspecified, "", .Uncovered_Construct, false},
+		{"x+=y", {kind = .Add_Assign}, "1", .Set_Constant, .Unspecified, "", .None, false},
+		{"x-=y", {kind = .Subtract_Assign}, "1", .Set_Constant, .Unspecified, "", .None, false},
+		{"x&=y", {kind = .And_Assign}, "1", .Set_Runtime, .Unspecified, "", .None, false},
+		{"x|=y", {kind = .Or_Assign}, "1", .Set_Constant, .Unspecified, "", .None, false},
+		{"x~=y", {kind = .Xor_Assign}, "1", .Set_Runtime, .Unspecified, "", .None, false},
+		{"x&~=y", {kind = .And_Not_Assign}, "1", .Set_Constant, .Unspecified, "", .None, false},
+		{"x*=y", {kind = .Multiply_Assign}, "1", .Set_Constant, .Unspecified, "", .Uncovered_Construct, false},
+		{"x+=y", {kind = .Add_Assign}, "1", .Set_Mismatch, .Unspecified, "", .Uncovered_Construct, false},
 		{"x<<=y", {kind = .Shift_Left_Assign}, "1", .Untyped, .Unspecified, "", .None, false},
 		{"x<<=y", {kind = .Shift_Left_Assign}, "1024", .Untyped, .Unspecified, "", .None, false},
 		{"x>>=y", {kind = .Shift_Right_Assign}, "1", .Unsigned_Runtime, .Unspecified, "", .None, false},
@@ -102,6 +111,11 @@ retained_compound_binary_preserves_rhs_and_real_spans :: proc(t: ^testing.T) {
 			i8_type, _ = retained_typed_basic(artifact, .F32)
 		}
 		if example.rhs == .Wide_Value || example.rhs == .Wide_Runtime {i8_type, _ = retained_typed_basic(artifact, .U128)}
+		if example.rhs == .Set_Constant || example.rhs == .Set_Runtime || example.rhs == .Set_Mismatch {
+			element, _ := retained_typed_basic(artifact, .Int)
+			backing, _ := retained_typed_basic(artifact, .U8)
+			i8_type, _ = retained_range_bit_set(artifact, element, backing, 0, 7, target.windows_amd64())
+		}
 		if example.operator.kind == .Shift_Left_Assign && example.rhs == .Untyped {
 			i8_type, _ = retained_typed_basic(artifact, .I128)
 		}
@@ -110,6 +124,8 @@ retained_compound_binary_preserves_rhs_and_real_spans :: proc(t: ^testing.T) {
 		if example.rhs == .Matching || example.rhs == .Runtime {rhs_type = i8_type}
 		if example.rhs == .Float_Runtime {rhs_type = i8_type}
 		if example.rhs == .Wide_Value || example.rhs == .Wide_Runtime {rhs_type = i8_type}
+		if example.rhs == .Set_Constant || example.rhs == .Set_Runtime {rhs_type = i8_type}
+		if example.rhs == .Set_Mismatch {rhs_type, _ = retained_typed_basic(artifact, .I16)}
 		if example.rhs == .Unsigned_Runtime {rhs_type, _ = retained_typed_basic(artifact, .U8)}
 		x, _ := artifact_symbol(artifact, "x", scope, .Variable, i8_type, false, {})
 		if !testing.expect_value(t, retained_register_lexical_operand(checker, x, .Variable), Error.None) {return}
@@ -117,7 +133,7 @@ retained_compound_binary_preserves_rhs_and_real_spans :: proc(t: ^testing.T) {
 		if example.rhs == .Wide_Value {
 			_, add_error := retained_universe_add(data, "y", .Variable, {mode = .Value, type = rhs_type})
 			if !testing.expect_value(t, add_error, Error.None) {return}
-		} else if example.rhs == .Runtime || example.rhs == .Unsigned_Runtime || example.rhs == .Float_Runtime || example.rhs == .Wide_Runtime {
+		} else if example.rhs == .Runtime || example.rhs == .Unsigned_Runtime || example.rhs == .Float_Runtime || example.rhs == .Wide_Runtime || example.rhs == .Set_Runtime {
 			y, y_error := artifact_symbol(artifact, "y", scope, .Variable, rhs_type, false, {})
 			if !testing.expect_value(t, y_error, Error.None) ||
 			   !testing.expect_value(t, retained_register_lexical_operand(checker, y, .Variable), Error.None) {return}
@@ -144,7 +160,7 @@ retained_compound_binary_preserves_rhs_and_real_spans :: proc(t: ^testing.T) {
 		if error != .None {continue}
 		shift := example.operator.kind == .Shift_Left_Assign || example.operator.kind == .Shift_Right_Assign
 		runtime_rhs := example.rhs == .Runtime || example.rhs == .Unsigned_Runtime ||
-		               example.rhs == .Float_Runtime || example.rhs == .Wide_Value || example.rhs == .Wide_Runtime
+		               example.rhs == .Float_Runtime || example.rhs == .Wide_Value || example.rhs == .Wide_Runtime || example.rhs == .Set_Runtime
 		expected_mode := Addressing_Mode.Variable if runtime_rhs else Addressing_Mode.Constant
 		if example.rhs == .Wide_Value {expected_mode = .Value}
 		testing.expect_value(t, right.mode, expected_mode)

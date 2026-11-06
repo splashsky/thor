@@ -3142,7 +3142,8 @@ components; other names, `xyz`, and constant quaternion values remain uncovered.
 The artifact owns the component type handle; checking does not authorize lowering.
 An explicit selector on a complete retained enum type, or an implicit selector
 with such a type as its hint, resolves a direct enumerator and returns its
-artifact-owned type and checker-owned exact value.
+artifact-owned type and checker-owned exact value. An underlying enum hint also
+accepts a member with the same underlying enum and preserves its nominal type.
 An absent member of a complete retained enum type, or a selector on another
 proven type, reports the reference's type-selector error at a simply rendered
 identifier, qualified selector, or parenthesized type base. Qualified bases
@@ -3158,7 +3159,7 @@ unproven fields remain uncovered.
 The package-private `retained_enum_selector` borrows the input, node and member
 spelling for the call. The node must describe `input.node`; the enum type is an
 artifact-scoped handle. It uses that outer node for provenance and resolves the
-type through named wrappers. In a complete named enum context, an absent implicit
+type through named wrappers. In a complete named or renderable underlying enum context, an absent implicit
 member reports the reference diagnostic at its name when the ASCII member names
 have at most one close suggestion. Other missing members, incomplete or unsupported
 types report uncovered; handle and allocation failures propagate. When the input has
@@ -3370,7 +3371,10 @@ ordered exact element handles. A slice of `any` is runtime-valued even when
 empty. Union and raw-union element constantness remains uncovered; this
 classification does not establish lowering or slice storage lifetime.
 Proven enum- or range-based bit-set composites similarly check positional values
-against their element type, including implicit enum selectors. Constant elements
+against their element type, using its underlying type as the expression hint,
+including for implicit enum selectors. Invalid selectors and represented typed
+enum-element assignment mismatches retain their diagnostics, and subsequent
+elements are still checked. Constant elements
 must be in range: enum sets use the enum minimum, or zero with an explicit
 backing, while range sets use the declared lower bound. Constant-only and empty
 sets produce an exact integer mask using the exact-value engine; duplicates are
@@ -3844,7 +3848,11 @@ values. The result is operand-checking evidence, not a lowering node; a caller
 that lowers the assignment must separately retain the real operator and the
 effective integer zero-divisor policy. Integer arithmetic and bitwise assignment
 are covered for basic operands up to eight bytes; wider operands retain the
-registered-variable RHS restriction. Unrepresentable or mismatched RHS values
+registered-variable RHS restriction. For proven bit sets, `+=`, `-=`, `&=`,
+`|=`, `~=`, and `&~=` check the RHS with the left type as its contextual hint,
+require the identical set type, and yield a nonconstant set value. This covers
+writable indirect targets as well as mutable locals. Other bit-set operators,
+unrepresentable or mismatched RHS values
 remain uncovered. Zero-divisor diagnostics use the real RHS span and require
 a sink and known file feature policy. Invalid child results propagate as invalid;
 other unsupported forms record an uncovered event. Scratch, syntax, and operands

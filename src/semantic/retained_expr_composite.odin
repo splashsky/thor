@@ -23,15 +23,24 @@ retained_composite_type_supported :: proc(artifact: Artifact, type: Type_ID) -> 
 }
 
 @(private="package", require_results)
-retained_checked_same_type_value :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, element: syntax.Node_ID, type: Type_ID) -> (Retained_Operand, Error) {
+retained_checked_same_type_value :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, element: syntax.Node_ID, type: Type_ID, set_element := false) -> (Retained_Operand, Error) {
 	element_input := input
 	element_input.node, element_input.expected_type = element, type
+	data := (^Retained_Checker_Data)(input.checker)
+	if set_element {
+		base, base_error := retained_underlying_type(data.artifact, type)
+		if base_error != .None {return {}, base_error}
+		element_input.expected_type = base
+	}
 	value, error := check_retained_expression(element_input, report)
 	if error != .None {return {}, error}
+	if set_element && value.mode == .Invalid {return value, .None}
+	if set_element {
+		return retained_membership_assign_key(element_input, report, value, type, "a bit_set literal")
+	}
 	if value.type == 0 || value.mode != .Value && value.mode != .Variable && value.mode != .Constant {
 		return retained_expr_uncovered(input, report)
 	}
-	data := (^Retained_Checker_Data)(input.checker)
 	is_tuple, tuple_error := retained_operand_is_tuple(data.artifact, value)
 	if tuple_error != .None {return {}, tuple_error}
 	if is_tuple {return retained_expr_uncovered(input, report)}
@@ -210,7 +219,7 @@ retained_expr_composite :: proc(input: Retained_Check_Input, report: ^Uncovered_
 		return retained_expr_uncovered(input, report)
 	}
 	if is_vector && count > info.count {return retained_expr_uncovered(input, report)}
-	has_runtime := false
+	has_runtime, invalid := false, false
 	elements := make([dynamic]Exact_ID, 0, 0, input.scratch)
 	defer delete(elements)
 	mask_storage, bit_storage, combined_storage: [256]u8
@@ -237,8 +246,14 @@ retained_expr_composite :: proc(input: Retained_Check_Input, report: ^Uncovered_
 				}
 			}
 		}
-		value, value_error := retained_checked_same_type_value(input, report, current, info.elem_a)
+		value, value_error := retained_checked_same_type_value(input, report, current, info.elem_a, is_set)
 		if value_error != .None {return {}, value_error}
+		if value.mode == .Invalid {
+			invalid = true
+			current, element_error = syntax.next_sibling(input.tree, current)
+			if element_error != .None {return {}, .Invalid_Value}
+			continue
+		}
 		if is_set && value.mode == .Constant {
 			index, in_range, range_error := retained_set_constant_index(input, info, value)
 			if range_error != .None {return {}, range_error}
@@ -273,6 +288,7 @@ retained_expr_composite :: proc(input: Retained_Check_Input, report: ^Uncovered_
 		current, element_error = syntax.next_sibling(input.tree, current)
 		if element_error != .None {return {}, .Invalid_Value}
 	}
+	if invalid {return {mode = .Invalid, provenance = {input.node, node.span}}, .None}
 	if short {
 		messages: [1]diagnostic.Message
 		text: [128]u8

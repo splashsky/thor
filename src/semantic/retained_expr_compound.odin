@@ -48,6 +48,36 @@ retained_compound_binary :: proc(input: Retained_Check_Input, report: ^Uncovered
 		if registered_error != .None {return {}, {}, registered_error}
 		if registered.mode != .Variable || registered.type != left.type {return retained_compound_uncovered(input, report)}
 	}
+	base, base_error := retained_underlying_type(data.artifact, left.type)
+	if base_error != .None {return {}, {}, base_error}
+	info, info_error := type_info(data.artifact, base)
+	if info_error != .None {return {}, {}, info_error}
+	if info.kind == .Bit_Set && info.retained_bit_set {
+		artifact, artifact_error := artifact_data(data.artifact)
+		if artifact_error != .None {return {}, {}, artifact_error}
+		path: [65]Type_ID
+		if !retained_type_proven(artifact, left.type, &path, 0) {
+			return retained_compound_uncovered(input, report)
+		}
+		if op != .Add && op != .Sub && op != .And && op != .Or && op != .Xor && op != .And_Not {
+			return retained_compound_uncovered(input, report)
+		}
+		right_input := input
+		right_input.node, right_input.expected_type = right_id, left.type
+		right, right_error := check_retained_expression(right_input, report)
+		if right_error != .None {return {}, {}, right_error}
+		if right.mode == .Invalid {return {mode = .Invalid}, right, .None}
+		if right.type == 0 || right.mode != .Variable && right.mode != .Value && right.mode != .Constant {
+			return retained_compound_uncovered(input, report)
+		}
+		equal, equal_error := types_equal(data.artifact, left.type, right.type)
+		if equal_error != .None {return {}, {}, equal_error}
+		if !equal {return retained_compound_uncovered(input, report)}
+		if right.mode == .Constant && (right.exact == 0 || u64(right.exact) > u64(len(data.values))) {
+			return {}, {}, .Invalid_Value
+		}
+		return {mode = .Value, type = left.type}, right, .None
+	}
 	basic, basic_error := retained_underlying_basic(data.artifact, left.type)
 	if basic_error != .None && basic_error != .Invalid_Kind {return {}, {}, basic_error}
 	if basic_error == .Invalid_Kind || basic.typed == .Invalid {
