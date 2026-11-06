@@ -3918,6 +3918,13 @@ dispatch reports an uncovered construct instead of fabricating a finding.
 Binary dispatch checks supported scalar operands, promotes untyped numeric
 identities, validates operator categories, and folds constants with the exact
 engine. Comparison and logical results have untyped boolean identity.
+Identical proven bit-set operands support `+`, `-`, `&`, `|`, `~`, and `&~`;
+addition forms a union and subtraction removes members. Constant operands
+fold through the exact integer engine. Equality compares masks, while ordered
+comparisons use proper or inclusive subset relations. Nonconstant operands
+produce a runtime set or untyped Boolean, with ordinary provenance proof;
+unproven value operands remain uncovered. Multiplication and division report
+the reference bit-set operator error at the operator when a sink is supplied.
 Nonconstant equality and inequality also accept identical proven typeid,
 pointer, procedure, bit-set, and bit-field types, without inventing comparison
 helpers for aggregate values.

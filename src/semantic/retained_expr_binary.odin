@@ -297,6 +297,12 @@ retained_expr_binary :: proc(input: Retained_Check_Input, report: ^Uncovered_Rep
 	right_basic, right_basic_error := retained_basic_info(data.artifact, right.type)
 	if left_basic_error != .None && left_basic_error != .Invalid_Kind {return {}, left_basic_error}
 	if right_basic_error != .None && right_basic_error != .Invalid_Kind {return {}, right_basic_error}
+	if left_basic_error == .Invalid_Kind && right_basic_error == .Invalid_Kind {
+		result, handled, set_error := retained_bit_set_binary(
+			input, report, node, left_id, right_id, operator, op, is_comparison, comparison, left, right,
+		)
+		if handled || set_error != .None {return result, set_error}
+	}
 	left_untyped := left_basic_error == .None && left_basic.untyped != .Invalid
 	right_untyped := right_basic_error == .None && right_basic.untyped != .Invalid
 	left_nil := left_untyped && left_basic.untyped == .Nil && left.mode == .Value && left.exact == 0

@@ -75657,6 +75657,10 @@
     {"id": "m3fmt_sparse_omitted_bool", "category": "expression_rejection", "path": "cases/m3fmt_sparse_omitted_bool", "mode": "check", "compile_exit": 1, "flags": ["-thread-count:1"], "diagnostic_contains": "Cannot index a constant 'values'"},
     {"id": "m3fmt_sparse_omitted_bool_wrapped", "category": "expression_rejection", "path": "cases/m3fmt_sparse_omitted_bool_wrapped", "mode": "check", "compile_exit": 1, "flags": ["-thread-count:1"], "diagnostic_contains": "Cannot index a constant"},
     {"id": "m3fmt_sparse_omitted_int", "category": "expression_rejection", "path": "cases/m3fmt_sparse_omitted_int", "mode": "check", "compile_exit": 1, "flags": ["-thread-count:1"], "diagnostic_contains": "Cannot index a constant 'values'"},
-    {"id": "m3fmt_sparse_omitted_int_wrapped", "category": "expression_rejection", "path": "cases/m3fmt_sparse_omitted_int_wrapped", "mode": "check", "compile_exit": 1, "flags": ["-thread-count:1"], "diagnostic_contains": "Cannot index a constant"}
+    {"id": "m3fmt_sparse_omitted_int_wrapped", "category": "expression_rejection", "path": "cases/m3fmt_sparse_omitted_int_wrapped", "mode": "check", "compile_exit": 1, "flags": ["-thread-count:1"], "diagnostic_contains": "Cannot index a constant"},
+    {"id": "m3fmt_bit_set_binary", "category": "checker_expressions", "path": "cases/m3fmt_bit_set_binary", "mode": "check", "compile_exit": 0, "flags": ["-thread-count:1"]},
+    {"id": "m3fmt_bit_set_binary_wrapped", "category": "checker_expressions", "path": "cases/m3fmt_bit_set_binary_wrapped", "mode": "check", "compile_exit": 0, "flags": ["-thread-count:1"]},
+    {"id": "m3fmt_bit_set_binary_invalid", "category": "expression_rejection", "path": "cases/m3fmt_bit_set_binary_invalid", "mode": "check", "compile_exit": 1, "flags": ["-thread-count:1"], "diagnostic_contains": "Operator '*' is not allowed with bit sets"},
+    {"id": "m3fmt_bit_set_binary_invalid_wrapped", "category": "expression_rejection", "path": "cases/m3fmt_bit_set_binary_invalid_wrapped", "mode": "check", "compile_exit": 1, "flags": ["-thread-count:1"], "diagnostic_contains": "Operator '*' is not allowed with bit sets"}
   ]
 }
