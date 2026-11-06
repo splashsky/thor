@@ -1,12 +1,36 @@
 package semantic
 
 import "../target"
+import big "core:math/big"
 import "core:mem"
 import "core:testing"
 
 @(private="package")
 const_buffer :: struct {
 	text: [256]u8,
+}
+
+@(test)
+decimal_integer_groups_round_trip :: proc(t: ^testing.T) {
+	for text in ([?]string{
+		"0", "99999999999999999", "999999999999999999", "1000000000000000000",
+		"12345678901234567890123456789012345", "999999999999999999999999999999999999",
+		"-1000000000000000000000000000000000001",
+	}) {
+		value, error := parse_int(text, context.allocator)
+		if !testing.expect_value(t, error, Error.None) {return}
+		defer big.int_destroy(&value)
+		expected: big.Int
+		defer big.int_destroy(&expected)
+		if !testing.expect_value(t, big.atoi(&expected, text, 10), big.Error.None) {return}
+		order, compare_error := compare_ints(&value, &expected, context.allocator)
+		testing.expect_value(t, compare_error, Error.None)
+		testing.expect_value(t, order, 0)
+		buffer: [128]u8
+		result, emit_error := emit_int(&value, buffer[:], context.allocator)
+		testing.expect_value(t, emit_error, Error.None)
+		testing.expect_value(t, result, text)
+	}
 }
 
 @(test)

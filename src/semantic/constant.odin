@@ -1565,9 +1565,30 @@ parse_int :: proc(text: string, scratch: mem.Allocator) -> (big.Int, Error) {
 		digits = digits[1:]
 	}
 	value: big.Int
-	if big.atoi(&value, digits, 10, scratch) != .None {
-		big.int_destroy(&value)
-		return {}, .Invalid_Value
+	decimal := len(digits) > 0
+	for digit in digits {
+		if digit < '0' || digit > '9' {decimal = false; break}
+	}
+	if decimal {
+		width := len(digits) % big.ITOA_COUNT
+		if width == 0 {width = big.ITOA_COUNT}
+		at := 0
+		for at < len(digits) {
+			chunk: u64
+			for digit in digits[at:at + width] {chunk = chunk * 10 + u64(digit - '0')}
+			if at != 0 && big.int_mul_digit(&value, &value, big.ITOA_DIVISOR, scratch) != .None ||
+			   big.int_add_digit(&value, &value, big.DIGIT(chunk), scratch) != .None {
+				big.int_destroy(&value)
+				return {}, .Invalid_Value
+			}
+			at += width
+			width = big.ITOA_COUNT
+		}
+	} else {
+		if big.atoi(&value, digits, 10, scratch) != .None {
+			big.int_destroy(&value)
+			return {}, .Invalid_Value
+		}
 	}
 	if negative {
 		negated: big.Int
@@ -1651,12 +1672,12 @@ emit_int :: proc(value: ^big.Int, out: []u8, scratch: mem.Allocator) -> (string,
 		if error := map_big_error(big.int_copy(&step, &work, false, scratch)); error != .None {
 			return "", error
 		}
-		remainder, remainder_error := big.int_divmod_digit(&work, &step, big.DIGIT(1000000000), scratch)
+		remainder, remainder_error := big.int_divmod_digit(&work, &step, big.ITOA_DIVISOR, scratch)
 		if remainder_error != nil {
 			return "", map_big_error(remainder_error)
 		}
 		last, _ := big.int_is_zero(&work, scratch)
-		width := 9
+		width := big.ITOA_COUNT
 		if last {width = decimal_digits(u64(remainder))}
 		if width > at - sign {return "", .Too_Small}
 		at -= width
