@@ -5,6 +5,34 @@ import "../source"
 import "../syntax"
 
 @(private="package", require_results)
+retained_generic_type_argument :: proc(input: Retained_Check_Input, id: syntax.Node_ID) -> (Type_ID, Error) {
+	if input.conditional_lookup_guard {return 0, .Uncovered_Construct}
+	original := (^Retained_Checker_Data)(input.checker)
+	artifact, artifact_error := artifact_data(original.artifact)
+	if artifact_error != .None {return 0, artifact_error}
+	type_count := len(artifact.types)
+	fork, fork_error := fork_artifact(original.artifact, input.scratch)
+	if fork_error != .None {return 0, fork_error}
+	defer destroy_artifact(&fork)
+	checker, checker_error := retained_generic_trial_checker(input.checker, fork, input.scratch)
+	if checker_error != .None {return 0, checker_error}
+	defer destroy_retained_checker(&checker)
+	trial := input
+	trial.checker, trial.node, trial.expected_type = checker, id, 0
+	trial.diagnostics, trial.retention_owner, trial.file_reader = nil, 0, {}
+	trial.lexical_body, trial.control_flow = nil, nil
+	report: Uncovered_Report
+	value, error := check_retained_expression(trial, &report)
+	if error != .None {return 0, error}
+	if value.mode != .Type || value.type == 0 || u64(value.type) > u64(type_count) {
+		return 0, .Uncovered_Construct
+	}
+	path: [65]Type_ID
+	if !retained_type_proven(artifact, value.type, &path, 0) {return 0, .Uncovered_Construct}
+	return value.type, .None
+}
+
+@(private="package", require_results)
 retained_generic_value_type :: proc(input: Retained_Check_Input, id: syntax.Node_ID, bindings: []Retained_Polymorphic_Syntax_Binding, report: ^Uncovered_Report) -> (Type_ID, Error) {
 	inner, node, shape_error := retained_builtin_unparen(input.tree, id)
 	if shape_error != .None {return 0, shape_error}

@@ -770,6 +770,27 @@ retained_proc_part_add :: proc(input: Retained_Check_Input, params, results: Sco
 			value, value_error := retained_generic_parameter_operand(checker, generic)
 			if value_error == .Unresolved {return retained_uncovered_node(uncovered, report)}
 			if value_error != .None {return value_error}
+			if value.mode == .Type {
+				basic, basic_error := retained_underlying_basic(checker.artifact, value_type)
+				if basic_error == .Invalid_Kind {return retained_uncovered_node(uncovered, report)}
+				if basic_error != .None {return basic_error}
+				if basic.typed != .Typeid || entry.kind != .Type_Name || entry.span != span {
+					return retained_uncovered_node(uncovered, report)
+				}
+				authenticated := false
+				for binding in input.polymorphic_bindings {
+					if binding.name != spelling || binding.value.mode != .Type {continue}
+					equal, equal_error := types_equal(checker.artifact, binding.value.type, value.type)
+					if equal_error != .None {return equal_error}
+					if equal {authenticated = true}
+				}
+				if !authenticated {return retained_uncovered_node(uncovered, report)}
+				add_error := retained_proc_add(checker.artifact, params, results, false, spelling, value_type, span, valid_any_int)
+				if add_error != .None {return add_error}
+				name, name_error = syntax.next_sibling(input.tree, name)
+				if name_error != .None {return .Invalid_Value}
+				continue
+			}
 			equal, equal_error := types_equal(checker.artifact, value.type, value_type)
 			if equal_error != .None {return equal_error}
 			if entry.span != span || entry.kind != .Constant || value.mode != .Constant || !equal {

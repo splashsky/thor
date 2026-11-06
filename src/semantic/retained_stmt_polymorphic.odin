@@ -157,8 +157,7 @@ retained_body_polymorphic_scope :: proc(input: Retained_Check_Input, report: ^Un
 				if basic_error == .None && basic.untyped != .Invalid {return 0, retained_uncovered_node(input, report)}
 				if basic_error != .None && basic_error != .Invalid_Kind {return 0, basic_error}
 			}
-			if (node.kind == .Polymorphic_Name || count_position) &&
-			   input.polymorphic_bindings[match].value.mode != .Constant {
+			if count_position && input.polymorphic_bindings[match].value.mode != .Constant {
 				return 0, retained_uncovered_node(input, report)
 			}
 			spans[match] = span

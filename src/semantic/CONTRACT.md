@@ -6720,6 +6720,14 @@ deduction. Its
 typed exact value is copied from the isolated trial and participates in the
 instance key. A proven nonnegative bound value can match the count in a later
 array pattern such as `[N]$T`; a different concrete count is an inference miss.
+A polymorphic `typeid` parameter can bind a proven type operand whose handle
+already belongs to the caller's artifact. Its trial uses an isolated artifact
+and checker without diagnostics, external reads, lexical-body mutation or
+control-flow mutation; handles created only in the trial remain uncovered.
+The ordinary positional call rechecks the argument and records its type-info
+dependency when RTTI is enabled and a retention owner is supplied. The binding
+is a type in the specialized signature, `where` clause and body; non-type
+arguments, unproved identities and other call forms remain uncovered.
 For a checked identifier, optionally parenthesized, used as an integer or Boolean value
 parameter, a nonconstant argument diagnoses the reference message at the full
 argument before checking type compatibility; its displayed spelling omits

@@ -656,6 +656,25 @@ retained_resolve_type :: proc(
 			if lookup_error == .None {
 				kind, kind_error := symbol_kind(data.artifact, symbol)
 				if kind_error != .None {return 0, kind_error}
+				if kind == .Variable && len(input.polymorphic_bindings) != 0 {
+					bound_artifact, bound_artifact_error := artifact_data(data.artifact)
+					if bound_artifact_error != .None {return 0, bound_artifact_error}
+					scope := bound_artifact.symbols[int(symbol) - 1].scope
+					if scope == 0 || u64(scope) > u64(len(bound_artifact.scopes)) {return 0, .Invalid_Scope}
+					parent := bound_artifact.scopes[int(scope) - 1].parent
+					if parent != 0 {
+						bound, bound_error := retained_generic_value_parameter(input, parent, symbol)
+						if bound_error != .None {return 0, bound_error}
+						if bound {
+							generic := scope_member(bound_artifact, parent, name, false)
+							value, value_error := retained_generic_parameter_operand(data, generic)
+							if value_error != .None {return 0, value_error}
+							if value.mode == .Type {
+								result, symbol = value.type, generic
+							}
+						}
+					}
+				}
 				if kind == .Type_Name {
 					type_error: Error
 					result, type_error = symbol_type(data.artifact, symbol)
@@ -784,7 +803,7 @@ retained_resolve_type :: proc(
 			if input.retention_owner != 0 {
 				_, universe_error := retained_universe_operand(input.checker, symbol)
 				if universe_error != .None && universe_error != .Unresolved {return 0, universe_error}
-				if universe_error == .Unresolved {
+				if universe_error == .Unresolved && !retained_generic_is_parameter(data, symbol) {
 					if dependency_error := retained_reference_dependency(input, symbol, node.span); dependency_error != .None {
 						return 0, dependency_error
 					}

@@ -516,6 +516,7 @@ retained_expr_call_inner :: proc(input: Retained_Check_Input, report: ^Uncovered
 	Prepared_Argument :: struct {
 		node: syntax.Node_ID,
 		type: Type_ID,
+		parameter: Symbol_ID,
 		any_int: bool,
 		receiver: bool,
 	}
@@ -530,9 +531,9 @@ retained_expr_call_inner :: proc(input: Retained_Check_Input, report: ^Uncovered
 		for parameter < len(artifact.symbols) && artifact.symbols[parameter].scope != info.params {parameter += 1}
 		if parameter >= len(artifact.symbols) {return {}, .Invalid_Value}
 		if arrow && i == 0 {
-			prepared[i] = {receiver.provenance.id, artifact.symbols[parameter].type, artifact.symbols[parameter].any_int, true}
+			prepared[i] = {receiver.provenance.id, artifact.symbols[parameter].type, Symbol_ID(parameter + 1), artifact.symbols[parameter].any_int, true}
 		} else {
-			prepared[i] = {argument, artifact.symbols[parameter].type, artifact.symbols[parameter].any_int, false}
+			prepared[i] = {argument, artifact.symbols[parameter].type, Symbol_ID(parameter + 1), artifact.symbols[parameter].any_int, false}
 			argument, argument_error = syntax.next_sibling(input.tree, argument)
 			if argument_error != .None {return {}, .Invalid_Value}
 		}
@@ -547,6 +548,29 @@ retained_expr_call_inner :: proc(input: Retained_Check_Input, report: ^Uncovered
 			argument_input.expected_type = item.type
 			value, value_error = check_retained_expression(argument_input, report)
 			if value_error != .None {return {}, value_error}
+		}
+		if value.mode == .Type && instance.owner != 0 && !item.receiver {
+			basic, basic_error := retained_underlying_basic(checker.artifact, item.type)
+			if basic_error == .Invalid_Kind {return retained_expr_uncovered(input, report)}
+			if basic_error != .None {return {}, basic_error}
+			if basic.typed != .Typeid {return retained_expr_uncovered(input, report)}
+			matched := false
+			name := member_name(artifact, artifact.symbols[int(item.parameter) - 1])
+			for binding in instance.bindings {
+				if binding.kind != .Type || binding.name != name {continue}
+				equal, equal_error := types_equal(checker.artifact, binding.type, value.type)
+				if equal_error != .None {return {}, equal_error}
+				matched = equal
+			}
+			if !matched {return retained_expr_uncovered(input, report)}
+			if input.retention_owner != 0 && !input.options.no_rtti {
+				argument_node, node_error := syntax.node(input.tree, item.node)
+				if node_error != .None {return {}, .Invalid_Value}
+				if dependency_error := artifact_record_retention_dependency(checker.artifact, {
+					owner = input.retention_owner, type = value.type, reason = .Type_Info, span = argument_node.span,
+				}); dependency_error != .None {return {}, dependency_error}
+			}
+			continue
 		}
 		if (value.mode != .Value && value.mode != .Variable && value.mode != .Constant) || value.type == 0 {
 			return retained_expr_uncovered(input, report)

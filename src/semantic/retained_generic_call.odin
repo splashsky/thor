@@ -392,32 +392,40 @@ retained_generic_call_prepare :: proc(input: Retained_Check_Input, callee_id, ar
 			if value_parameter {
 				destination, destination_error := retained_generic_value_type(definition, info.type_node, bindings[:count], report)
 				if destination_error != .None {return {}, true, destination_error}
-				value, value_error := retained_generic_value_argument(input, actual_argument, destination)
-				if value_error == .Uncovered_Construct && forced_owner == 0 {
-					next_part, next_part_error := syntax.next_sibling(definition.tree, part)
-					if next_part_error != .None {return {}, true, .Invalid_Value}
-					single := parameter_count == 0 && argument_count == 1 && next_part == 0
-					handled, diagnostic_error := retained_generic_nonconstant_value(input, actual_argument, destination, owner, node.span, report, single)
-					if diagnostic_error != .None {return {}, true, diagnostic_error}
-					if handled {
-						call_node, call_node_error := syntax.node(input.tree, input.node)
-						if call_node_error != .None {return {}, true, .Invalid_Value}
-						return {mode = .Invalid, provenance = {input.node, call_node.span}}, true, .None
-					}
-					if single {
-						handled, diagnostic_error = retained_generic_value_mismatch(input, actual_argument, destination, owner, node.span, report)
+				basic, basic_error := retained_underlying_basic(data.artifact, destination)
+				if basic_error != .None && basic_error != .Invalid_Kind {return {}, true, basic_error}
+				binding := Retained_Polymorphic_Syntax_Binding{name = value_name, span = value_span}
+				if basic_error == .None && basic.typed == .Typeid {
+					type, value_error := retained_generic_type_argument(input, actual_argument)
+					if value_error != .None {return {}, true, value_error}
+					binding.kind, binding.type = .Type, type
+				} else {
+					value, value_error := retained_generic_value_argument(input, actual_argument, destination)
+					if value_error == .Uncovered_Construct && forced_owner == 0 {
+						next_part, next_part_error := syntax.next_sibling(definition.tree, part)
+						if next_part_error != .None {return {}, true, .Invalid_Value}
+						single := parameter_count == 0 && argument_count == 1 && next_part == 0
+						handled, diagnostic_error := retained_generic_nonconstant_value(input, actual_argument, destination, owner, node.span, report, single)
 						if diagnostic_error != .None {return {}, true, diagnostic_error}
 						if handled {
 							call_node, call_node_error := syntax.node(input.tree, input.node)
 							if call_node_error != .None {return {}, true, .Invalid_Value}
 							return {mode = .Invalid, provenance = {input.node, call_node.span}}, true, .None
 						}
+						if single {
+							handled, diagnostic_error = retained_generic_value_mismatch(input, actual_argument, destination, owner, node.span, report)
+							if diagnostic_error != .None {return {}, true, diagnostic_error}
+							if handled {
+								call_node, call_node_error := syntax.node(input.tree, input.node)
+								if call_node_error != .None {return {}, true, .Invalid_Value}
+								return {mode = .Invalid, provenance = {input.node, call_node.span}}, true, .None
+							}
+						}
 					}
+					if value_error != .None {return {}, true, value_error}
+					binding.kind, binding.value = .Value, value
 				}
-				if value_error != .None {return {}, true, value_error}
-				added, add_error := retained_generic_syntax_binding(definition, bindings, &count, {
-					name = value_name, span = value_span, kind = .Value, value = value,
-				})
+				added, add_error := retained_generic_syntax_binding(definition, bindings, &count, binding)
 				if add_error != .None {return {}, true, add_error}
 				if !added {return {}, true, .Uncovered_Construct}
 			}
