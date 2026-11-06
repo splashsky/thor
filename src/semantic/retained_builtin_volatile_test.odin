@@ -123,6 +123,52 @@ retained_builtin_volatile_checks_pointer_and_effect :: proc(t: ^testing.T) {
 													if example.name == "untyped float" {
 														expected = "Cannot convert numeric value '10000000000000000000000000000000000000000' from 'y' to 'f32' from 'untyped float'"
 													}
+
+													// Reference: m3builtin_volatile_conversion_nil and m3builtin_volatile_conversion_nil_pointer.
+													@(test)
+													retained_builtin_volatile_store_checks_nil_and_type_values :: proc(t: ^testing.T) {
+														for example in ([?]struct {type_operand, nilable: bool, message: string}{
+															{false, false, "Cannot convert untyped value 'y' to 'i64' from 'untyped nil'"},
+															{true, false, "'y' is not an expression but a type, in this context it is ambiguous"},
+															{false, true, ""},
+														}) {
+															f: Retained_Builtin_Test
+															if !retained_builtin_simd_test_make(t, &f, 1) {retained_builtin_test_destroy(&f); return}
+															data := (^Retained_Checker_Data)(f.checker)
+															integer, _ := retained_typed_basic(f.artifact, .I64)
+															destination := integer
+															if example.nilable {destination, _ = artifact_pointer(f.artifact, integer)}
+															pointer, _ := artifact_pointer(f.artifact, destination)
+															_, _ = retained_universe_add(data, "x", .Variable, {mode = .Variable, type = pointer})
+															if example.type_operand {
+																_, _ = retained_universe_add(data, "y", .Type_Name, {mode = .Type, type = integer})
+															} else {
+																nil_type, _ := retained_untyped_basic(f.artifact, .Nil)
+																_, _ = retained_universe_add(data, "y", .Nil, {mode = .Value, type = nil_type})
+															}
+															input := retained_builtin_test_input(&f)
+															messages: [1]diagnostic.Message
+															text: [256]u8
+															sink := Retained_Diagnostic_Sink{messages = messages[:], text = text[:]}
+															input.diagnostics = &sink
+															report: Uncovered_Report
+															result, error := check_retained_builtin(input, Builtin_ID(Builtin_Kind.Intrinsic_Volatile_Store), &report)
+															if testing.expect_value(t, error, Error.None) {
+																if example.message == "" {
+																	testing.expect_value(t, result.mode, Addressing_Mode.No_Value)
+																	testing.expect_value(t, result.intrinsic_effect, Retained_Intrinsic_Effect.Volatile_Store)
+																	testing.expect_value(t, sink.message_count, 0)
+																} else {
+																	testing.expect_value(t, result.mode, Addressing_Mode.Invalid)
+																	if testing.expect_value(t, sink.message_count, 1) {
+																		testing.expect_value(t, messages[0].primary, source.Span{1, 4, 5})
+																		testing.expect_value(t, messages[0].message, example.message)
+																	}
+																}
+															}
+															retained_builtin_test_destroy(&f)
+														}
+													}
 													testing.expect_value(t, messages[0].message, expected)
 													testing.expect_value(t, messages[0].primary, source.Span{1, 4, 5})
 												}

@@ -61,6 +61,9 @@ retained_builtin_unaligned :: proc(input: Retained_Check_Input, id: Builtin_ID, 
 		if value_info_error != .None {return {}, value_info_error}
 		if value_info.kind == .Tuple {return {}, retained_uncovered_builtin(input, id, report)}
 	}
+	invalid_value, diagnosed, invalid_error := retained_builtin_store_invalid_value(input, id, report, node, value, info.elem_a)
+	if invalid_error != .None {return {}, invalid_error}
+	if diagnosed {return invalid_value, .None}
 	name := "volatile_store" if id == Builtin_ID(Builtin_Kind.Intrinsic_Volatile_Store) else "unaligned_store"
 	handled, conversion_error := retained_scalar_conversion_error(nested, second, value, info.elem_a, 0, {}, report)
 	if conversion_error == .Uncovered_Construct {return {}, retained_uncovered_builtin(input, id, report)}

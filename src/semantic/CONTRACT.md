@@ -2752,6 +2752,8 @@ conversion diagnostics; failed stores recover as
 invalid operands and have no successful-call effect evidence.
 Represented integer and floating overflow and rational-to-integer truncation use the
 reference conversion messages and preserve the original argument wrappers.
+Type operands and `nil` supplied to a proven non-nilable pointee report their
+reference errors; `nil` assigned to a nilable pointee remains valid.
 The retained `has_target_feature` folds represented constant strings into
 untyped booleans only when `target_features_proven` establishes the selected
 configuration described above. It borrows the exact string for the target
