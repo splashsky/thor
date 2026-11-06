@@ -41,7 +41,7 @@ RETAINED_INTRINSICS :: [Builtin_Kind]Retained_Intrinsic_Entry{
 		{"simd_neg", 124}, {"simd_odd_even", 125}, {"simd_reduce_all", 131},
 		{"simd_reduce_any", 133}, {"simd_replace", 141}, {"simd_runtime_swizzle", 142},
 		{"simd_saturating_add", 143}, {"simd_saturating_sub", 144}, {"simd_scatter", 145},
-		{"simd_shl_masked", 148}, {"simd_shr_masked", 150}, {"simd_shuffle", 151},
+		{"simd_shl_masked", 148}, {"simd_shr_masked", 150},
 		{"simd_sums_of_n", 153}, {"simd_to_bits", 154}, {"simd_to_bits_signed", 155},
 		{"simd_trunc", 156}, {"simd_x86__MM_SHUFFLE", 157}, {"soa_copy_from_slice", 158},
 		{"soa_struct", 159}, {"syscall", 161}, {"syscall_bsd", 162},
@@ -215,4 +215,5 @@ RETAINED_INTRINSICS :: [Builtin_Kind]Retained_Intrinsic_Entry{
 	.Intrinsic_Entry_Point = {name = "__entry_point", order = 114},
 	.Intrinsic_Volatile_Load = {name = "volatile_load", order = 115},
 	.Intrinsic_Volatile_Store = {name = "volatile_store", order = 116},
+	.Intrinsic_SIMD_Shuffle = {name = "simd_shuffle", order = 117},
 }

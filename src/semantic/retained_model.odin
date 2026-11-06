@@ -196,6 +196,7 @@ Builtin_Kind :: enum u32 {
 	Intrinsic_Entry_Point,
 	Intrinsic_Volatile_Load,
 	Intrinsic_Volatile_Store,
+	Intrinsic_SIMD_Shuffle,
 }
 
 Retained_Intrinsic_Effect :: enum u8 {

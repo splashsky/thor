@@ -106,6 +106,7 @@ retained_builtin_query :: proc(input: Retained_Check_Input, id: Builtin_ID, repo
 		id == Builtin_ID(Builtin_Kind.Intrinsic_Unaligned_Store) ||
 		id == Builtin_ID(Builtin_Kind.Intrinsic_Volatile_Load) ||
 		id == Builtin_ID(Builtin_Kind.Intrinsic_Volatile_Store) ||
+		id == Builtin_ID(Builtin_Kind.Intrinsic_SIMD_Shuffle) ||
 		id == Builtin_ID(Builtin_Kind.Intrinsic_Atomic_Load) ||
 		id == Builtin_ID(Builtin_Kind.Intrinsic_Atomic_Load_Explicit) ||
 		id == Builtin_ID(Builtin_Kind.Intrinsic_Atomic_Store_Explicit) ||
@@ -176,6 +177,10 @@ retained_builtin_query :: proc(input: Retained_Check_Input, id: Builtin_ID, repo
 	if id == Builtin_ID(Builtin_Kind.Intrinsic_Entry_Point) {
 		if count != 0 {return retained_builtin_query_arity(input, id, report, node, callee, list, count, 0)}
 		return retained_builtin_entry_point(input, id, report, node)
+	}
+	if id == Builtin_ID(Builtin_Kind.Intrinsic_SIMD_Shuffle) {
+		if count < 2 {return retained_builtin_query_arity(input, id, report, node, callee, list, count, 2)}
+		return retained_builtin_simd_shuffle(input, id, report, node, first, count)
 	}
 	if id == Builtin_ID(Builtin_Kind.Intrinsic_Trap) || id == Builtin_ID(Builtin_Kind.Unreachable) {
 		if count != 0 {return retained_builtin_query_arity(input, id, report, node, callee, list, count, 0)}

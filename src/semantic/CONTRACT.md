@@ -2728,6 +2728,13 @@ The retained `simd_shl` and `simd_shr` intrinsics accept represented vectors
 with matching lane counts, integer value elements and unsigned count elements,
 and return the value vector's original type. Scalar counts, named vector
 wrappers and unrepresented diagnostics fail closed.
+The retained `simd_shuffle` checks the first operand twice, then the second
+with the first's type hint. Matching SIMD values and constant integer indices
+produce a new SIMD value whose lane count is the index count and whose element
+type is the input element type. Index range, sign, constantness, count and
+vector-domain findings follow the reference order; unrepresented operand and
+type-mismatch diagnostics fail closed. Argument dependencies remain independent
+of the result.
 The retained `unaligned_load` and `unaligned_store` intrinsics require an
 ordinary pointer, including a distinct pointer wrapper. A load returns the
 pointee type; a store checks its second operand with that type as a hint and

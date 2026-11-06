@@ -41,7 +41,6 @@ retained_intrinsics_distinct_reserved_ids :: proc(t: ^testing.T) {
 	for example in ([?]struct{name: string, id: Builtin_ID}{
 		{"debug_trap", 0x8000_002e},
 		{"objc_ivar_get", 0x8000_0043},
-		{"simd_shuffle", 0x8000_0097},
 		{"x86_xgetbv", 0x8000_010d},
 	}) {
 		symbol, exported, lookup_error := lookup_package_member(f.artifact, intrinsics, example.name)

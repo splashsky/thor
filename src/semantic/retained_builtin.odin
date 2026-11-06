@@ -153,6 +153,7 @@ RETAINED_BUILTINS :: [?]Retained_Builtin_Entry{
 	{Builtin_ID(Builtin_Kind.Intrinsic_Entry_Point), retained_builtin_query},
 	{Builtin_ID(Builtin_Kind.Intrinsic_Volatile_Load), retained_builtin_query},
 	{Builtin_ID(Builtin_Kind.Intrinsic_Volatile_Store), retained_builtin_query},
+	{Builtin_ID(Builtin_Kind.Intrinsic_SIMD_Shuffle), retained_builtin_query},
 }
 
 @(require_results)
