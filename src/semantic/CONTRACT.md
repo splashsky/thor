@@ -919,7 +919,7 @@ default and is not an ownership or lowering handle.
 Callers must not fabricate this evidence.
 `nonconstant_origin` is a tree-scoped node ID proving that the reference
 classifies an unchanged expression as nonconstant. It is recorded for checked
-lexical variable references, addresses of checked variables, checked unary,
+lexical variable references, addresses of checked variables or composites, checked unary,
 cast, binary or selected `when` expressions and field projections with a proven
 nonconstant operand, and checked ternary `if` expressions; transparent
 parentheses preserve it. Zero means unknown,
@@ -3836,7 +3836,8 @@ Results keep the outer node as provenance; nonconstant results have value mode
 and no entity or exact handle. `!` produces an untyped boolean result.
 Address-of checks its child without a contextual type and produces a value
 of artifact-owned pointer type for a variable with a proven concrete type,
-excluding bit-field members. A checked map index instead yields an optional-ok
+excluding bit-field members, or a checked composite literal of a proven
+concrete type, including transparent parentheses. A checked map index instead yields an optional-ok
 pointer to the value type. Unrepresented addressability and diagnostics
 fail closed. Later graph composition and lowering must preserve address escape.
 Applicable source findings are copied to the caller's diagnostic sink. When
