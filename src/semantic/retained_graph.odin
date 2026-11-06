@@ -619,6 +619,17 @@ retained_check_program :: proc(input: Retained_Program_Input) -> (Retained_Progr
 				   body_count >= len(bodies) {
 					return {}, .Invalid_Value
 				}
+				entry_valid, entry_error := retained_check_entry_signature(
+					check, declaration.symbol, operand.type, file.package_index == input.runtime_package,
+					input.options.bedrock, &report,
+				)
+				if entry_error == .Uncovered_Construct {return retained_program_uncovered(.Resolution, &report)}
+				if entry_error == .Diagnostic_Limit {return retained_program_recorded(.Resolution, node.kind, &sink, contexts)}
+				if entry_error != .None {return {}, entry_error}
+				if !entry_valid || sink.message_count != 0 {
+					if sink.message_count == 0 {return {}, .Invalid_Value}
+					return retained_program_recorded(.Resolution, node.kind, &sink, contexts)
+				}
 				bodies[body_count] = {index, declaration.symbol, operand.provenance.id}
 				body_count += 1
 			} else if kind == .Constant || kind == .Type_Name || kind == .Procedure_Group || kind == .Variable {

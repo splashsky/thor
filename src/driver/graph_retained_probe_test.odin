@@ -1398,7 +1398,9 @@ graph_retained_test_list :: proc(path: string, entries: []platform.Directory_Ent
 		entries[0] = {string(pool[:len(name)]), .File}
 		return 1, .None
 	}
-	if path != "/retained-generic-feature" && path != "/retained-generic-feature-wrapped" &&
+	if path != "/entry-signature" && path != "/entry-signature-wrapped" &&
+	   path != "/entry-convention" && path != "/entry-convention-wrapped" &&
+	   path != "/retained-generic-feature" && path != "/retained-generic-feature-wrapped" &&
 	   path != "/retained" && path != "/retained-unknown" && path != "/retained-intrinsic" &&
 	   path != "/retained-builtin" && path != "/retained-builtin-missing" && path != "/retained-intrinsic-atomic" &&
 	   path != "/retained-intrinsic-fast" && path != "/retained-intrinsic-fast-unknown" &&
@@ -1722,6 +1724,17 @@ graph_retained_test_list :: proc(path: string, entries: []platform.Directory_Ent
 graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.File_Error) {
 	text := ""
 	switch path {
+	case "/entry-signature/a.odin":
+		text = "package main\nmain :: proc(value: int) {}\n"
+	case "/entry-signature-wrapped/a.odin":
+		text = "package main\nmain :: (proc(value: (int)) {})\n"
+	case "/entry-convention/a.odin":
+		text = "package main\nmain :: proc \"contextless\" () {}\n"
+	case "/entry-convention-wrapped/a.odin":
+		text = "package main\nmain :: (proc \"contextless\" () {})\n"
+	case "/entry-signature/b.odin", "/entry-signature-wrapped/b.odin",
+	     "/entry-convention/b.odin", "/entry-convention-wrapped/b.odin":
+		text = "package main\n"
 	case "/retained-generic-feature/a.odin":
 		text = "package p\n@(enable_target_feature=\"avx2\") add :: #force_inline proc \"c\" (x: int, $N: int) -> int {return x + N}\n@(enable_target_feature=\"avx2\") use :: proc() {_ = add(1, 2)}\n"
 	case "/retained-generic-feature-wrapped/a.odin":
@@ -3802,6 +3815,27 @@ graph_retained_program_receives_default_subtarget :: proc(t: ^testing.T) {
 			result, error := graph_retained_program(&graph, default_check_description(), context.allocator, metadata = metadata)
 			testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
 			testing.expect_value(t, result.stage, semantic.Retained_Program_Stage.Completeness if full else .Resolution)
+		}
+	}
+}
+
+@(test)
+graph_retained_program_checks_entry_signature :: proc(t: ^testing.T) {
+	for path in ([?]string{"/entry-signature", "/entry-signature-wrapped", "/entry-convention", "/entry-convention-wrapped"}) {
+		for no_entry in ([2]bool{false, true}) {
+			fs := platform.File_System{graph_retained_test_list, graph_retained_test_read, graph_test_canonical, platform.hash_bytes}
+			graph := graph_create(fs, context.allocator)
+			defer graph_free(&graph)
+			graph.options.no_entry_point = no_entry
+			budget := diagnostic.Budget{limit = 36}
+			graph.budget = &budget
+			graph_prepare(&graph, platform.Environment{graph_test_environment}, "/libs", path, nil)
+			if !graph.tool_failure {graph_load(&graph, ".odin", Build_Config{"windows", "amd64"}, true)}
+			if !testing.expect(t, !graph.tool_failure && !graph_retained_has_error(&graph)) {return}
+			result, error := graph_retained_program(&graph, default_check_description(), context.allocator)
+			testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
+			testing.expect_value(t, result.stage, semantic.Retained_Program_Stage.Completeness if no_entry else .Resolution)
+			if !no_entry {testing.expect_value(t, result.first_kind, syntax.Kind.Value_Declaration)}
 		}
 	}
 }

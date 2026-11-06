@@ -1,5 +1,9 @@
 {
   "cases": [
+    {"id": "m3entry_program_signature", "category": "checker_entry", "path": "cases/m3entry_program_signature", "mode": "check", "compile_exit": 1, "flags": ["-thread-count:1", "-json-errors"], "diagnostic_contains": "Procedure type of 'main' was expected to be 'proc()', got proc(int)"},
+    {"id": "m3entry_program_signature_wrapped", "category": "checker_entry", "path": "cases/m3entry_program_signature_wrapped", "mode": "check", "compile_exit": 1, "flags": ["-thread-count:1", "-json-errors"], "diagnostic_contains": "Procedure type of 'main' was expected to be 'proc()', got proc(int)"},
+    {"id": "m3entry_program_convention", "category": "checker_entry", "path": "cases/m3entry_program_convention", "mode": "check", "compile_exit": 1, "flags": ["-thread-count:1", "-json-errors"], "diagnostic_contains": "Procedure 'main' cannot have a custom calling convention"},
+    {"id": "m3entry_program_convention_wrapped", "category": "checker_entry", "path": "cases/m3entry_program_convention_wrapped", "mode": "check", "compile_exit": 1, "flags": ["-thread-count:1", "-json-errors"], "diagnostic_contains": "Procedure 'main' cannot have a custom calling convention"},
     {"id": "m3runtime_compound_bit_set", "category": "checker_statements", "path": "cases/m3runtime_compound_bit_set", "mode": "check", "compile_exit": 0, "flags": ["-thread-count:1", "-json-errors"]},
     {"id": "m3runtime_compound_bit_set_wrapped", "category": "checker_statements", "path": "cases/m3runtime_compound_bit_set_wrapped", "mode": "check", "compile_exit": 0, "flags": ["-thread-count:1", "-json-errors"]},
     {"id": "m3runtime_compound_bit_set_selector", "category": "expression_rejection", "path": "cases/m3runtime_compound_bit_set_selector", "mode": "check", "compile_exit": 1, "flags": ["-thread-count:1", "-json-errors"], "diagnostic_contains": "Undeclared name 'Missing' for type 'enum int"},

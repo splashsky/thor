@@ -5582,7 +5582,8 @@ borrows them read-only and does not resolve paths. Its producer must attest
 that each matching single literal's selected-reference early path setup
 completed without diagnostics, including for unselected `when` branches.
 The call then resolves registered non-foreign constants and variables and procedure signatures on demand,
-queues their authenticated procedure-expression nodes,
+checks each resolved procedure's entry signature with the selected runtime and
+bedrock policies, queues its authenticated procedure-expression node,
 checks deferred file-level statements, checks every prepared body including
 library bodies, and checks for a missing initial entry. After bodies it checks
 the attributes and values of each active inventoried foreign import. A
