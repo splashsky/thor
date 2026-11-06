@@ -56,10 +56,12 @@ retained_generic_value_conversion_error :: proc(input: Retained_Check_Input, arg
 	if message == nil {return false, .Allocation_Failed}
 	at := 0
 	for part in parts {at += copy(message[at:], part)}
-	recheck := input
-	recheck.node, recheck.expected_type, recheck.diagnostics = argument, 0, nil
-	if _, recheck_error := check_retained_expression(recheck, report); recheck_error != .None {return false, recheck_error}
-	if dependency_error := retained_reference_dependency(input, owner, callee_span); dependency_error != .None {return false, dependency_error}
+	if owner != 0 {
+		recheck := input
+		recheck.node, recheck.expected_type, recheck.diagnostics = argument, 0, nil
+		if _, recheck_error := check_retained_expression(recheck, report); recheck_error != .None {return false, recheck_error}
+		if dependency_error := retained_reference_dependency(input, owner, callee_span); dependency_error != .None {return false, dependency_error}
+	}
 	error := retained_record_diagnostic(input.diagnostics, diagnostic.Message{
 		code = "SEM015", severity = .Error, primary = node.span, message = string(message),
 	})

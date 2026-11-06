@@ -2738,6 +2738,9 @@ assignment rules with their own diagnostic names. Loads return the original
 pointee type and stores return no value; neither folds constants. Volatile
 loads and stores have distinct direct effects and must be retained. Evaluation
 of each operand and its dependencies remains independent of that effect.
+Invalid represented cross-scalar constant conversions report the reference
+conversion diagnostics; failed stores recover as
+invalid operands and have no successful-call effect evidence.
 The retained `has_target_feature` folds represented constant strings into
 untyped booleans only when `target_features_proven` establishes the selected
 configuration described above. It borrows the exact string for the target

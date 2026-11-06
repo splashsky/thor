@@ -1,5 +1,9 @@
 {
   "cases": [
+    {"id": "m3builtin_volatile_conversion_bool", "category": "type_rejection", "path": "cases/m3builtin_volatile_conversion_bool", "mode": "check", "compile_exit": 1, "flags": ["-thread-count:1"], "diagnostic_contains": "Cannot convert untyped value 'true' to 'i64' from 'untyped bool'"},
+    {"id": "m3builtin_volatile_conversion_bool_wrapped", "category": "type_rejection", "path": "cases/m3builtin_volatile_conversion_bool_wrapped", "mode": "check", "compile_exit": 1, "flags": ["-thread-count:1"], "diagnostic_contains": "Cannot convert untyped value '(true)' to 'i64' from 'untyped bool'"},
+    {"id": "m3builtin_volatile_conversion", "category": "type_rejection", "path": "cases/m3builtin_volatile_conversion", "mode": "check", "compile_exit": 1, "flags": ["-thread-count:1"], "diagnostic_contains": "Cannot convert '\"wrong\"' to 'i64' from 'untyped string'"},
+    {"id": "m3builtin_volatile_conversion_wrapped", "category": "type_rejection", "path": "cases/m3builtin_volatile_conversion_wrapped", "mode": "check", "compile_exit": 1, "flags": ["-thread-count:1"], "diagnostic_contains": "Cannot convert '(\"wrong\")' to 'i64' from 'untyped string'"},
     {"id": "m3builtin_target_feature_procedure", "category": "type_acceptance", "path": "cases/m3builtin_target_feature_procedure", "mode": "check", "compile_exit": 0, "flags": ["-thread-count:1"]},
     {"id": "m3builtin_target_feature_procedure_wrapped", "category": "type_acceptance", "path": "cases/m3builtin_target_feature_procedure_wrapped", "mode": "check", "compile_exit": 0, "flags": ["-thread-count:1"]},
     {"id": "m3builtin_target_feature_procedure_plain", "category": "type_rejection", "path": "cases/m3builtin_target_feature_procedure_plain", "mode": "check", "compile_exit": 1, "flags": ["-thread-count:1"], "diagnostic_contains": "Expected the procedure type given to 'has_target_feature'"},

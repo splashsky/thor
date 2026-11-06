@@ -2,6 +2,7 @@ package semantic
 
 import "../diagnostic"
 import "../source"
+import "../target"
 import "core:testing"
 
 // Reference: m3builtin_volatile and m3builtin_volatile_nonpointer.
@@ -22,6 +23,43 @@ retained_builtin_volatile_checks_pointer_and_effect :: proc(t: ^testing.T) {
 			integer, _ := retained_untyped_basic(f.artifact, .Integer)
 			exact, _ := retained_store_exact(data, 0, exact_test_int("42"))
 			_, _ = retained_universe_add(data, "y", .Constant, {mode = .Constant, type = integer, exact = exact})
+		}
+
+		// Reference: m3builtin_volatile_conversion.
+		@(test)
+		retained_builtin_volatile_store_reports_constant_conversion :: proc(t: ^testing.T) {
+			for example in ([?]struct {source: Retained_Untyped_Kind, destination: target.Basic_Kind, value: Exact_Value, message: string}{
+				{.String, .I64, exact_string("wrong"), "Cannot convert 'y' to 'i64' from 'untyped string', got \"wrong\""},
+				{.Integer, .Bool, exact_test_int("0"), "Cannot convert 'y' to 'bool' from 'untyped integer', got 0 - Did you want 'false'?"},
+				{.Bool, .F32, exact_bool(true), "Cannot convert 'y' to 'f32' from 'untyped bool', got true"},
+				{.Bool, .I64, exact_bool(false), "Cannot convert untyped value 'y' to 'i64' from 'untyped bool' - Did you want '{}'?" },
+			}) {
+				f: Retained_Builtin_Test
+				if !retained_builtin_simd_test_make(t, &f, 1) {retained_builtin_test_destroy(&f); return}
+				data := (^Retained_Checker_Data)(f.checker)
+				destination, _ := retained_typed_basic(f.artifact, example.destination)
+				pointer, _ := artifact_pointer(f.artifact, destination)
+				_, _ = retained_universe_add(data, "x", .Variable, {mode = .Variable, type = pointer})
+				untyped, _ := retained_untyped_basic(f.artifact, example.source)
+				exact, _ := retained_store_exact(data, 0, example.value)
+				_, _ = retained_universe_add(data, "y", .Constant, {mode = .Constant, type = untyped, exact = exact})
+				input := retained_builtin_test_input(&f)
+				messages: [1]diagnostic.Message
+				text: [256]u8
+				sink := Retained_Diagnostic_Sink{messages = messages[:], text = text[:]}
+				input.diagnostics = &sink
+				report: Uncovered_Report
+				result, error := check_retained_builtin(input, Builtin_ID(Builtin_Kind.Intrinsic_Volatile_Store), &report)
+				if testing.expect_value(t, error, Error.None) {
+					testing.expect_value(t, result.mode, Addressing_Mode.Invalid)
+					testing.expect_value(t, result.intrinsic_effect, Retained_Intrinsic_Effect.Unknown)
+					if testing.expect_value(t, sink.message_count, 1) {
+						testing.expect_value(t, messages[0].primary, source.Span{1, 4, 5})
+						testing.expect_value(t, messages[0].message, example.message)
+					}
+				}
+				retained_builtin_test_destroy(&f)
+			}
 		}
 		input := retained_builtin_test_input(&f)
 		messages: [1]diagnostic.Message
