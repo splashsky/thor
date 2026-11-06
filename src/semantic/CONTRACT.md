@@ -3984,6 +3984,15 @@ association, check the body or other attributes, resolve the declaration, or pro
 control flow, completion or lowering. The caller owns those obligations and
 must not use this result as evidence of a complete declaration.
 
+Non-polymorphic file-level procedure declarations accept a checked nonempty
+string-valued `deprecated` attribute. The checker retains the symbol and exact
+message in checker-owned storage, copies them into trial checkers and rolls them
+back with their values. Uses of a recorded deprecated symbol, including aliases,
+package selections and procedure-group members, remain uncovered rather than
+omitting the reference warning. This declaration fact does not prove a use or
+change procedure-body, warning or lowering obligations. Invalid or unproven
+attribute values remain uncovered.
+
 Procedure `private` attributes accept the represented unvalued or literal
 `file`/`package` forms only when collection's symbol privacy and scope agree.
 An unattributed procedure collected from a selected file-level conditional

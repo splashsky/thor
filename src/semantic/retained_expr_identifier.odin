@@ -96,6 +96,7 @@ retained_expr_identifier_internal :: proc(input: Retained_Check_Input, report: ^
 	if universe_error != .Unresolved {return {}, universe_error}
 	entity, entity_error := retained_resolved_entity(input.checker, symbol)
 	if entity_error == .None {
+		if deprecated_error := retained_deprecated_use(input, entity.symbol, report); deprecated_error != .None {return {}, deprecated_error}
 		if dependency_error := retained_reference_dependency(input, symbol, node.span); dependency_error != .None {
 			return {}, dependency_error
 		}
@@ -167,6 +168,8 @@ retained_expr_identifier_internal :: proc(input: Retained_Check_Input, report: ^
 	resolved, resolve_error := retained_resolve_entity(input, symbol, report)
 	if resolve_error == .Unresolved {return retained_expr_uncovered(input, report)}
 	if resolve_error != .None {return {}, resolve_error}
+	if deprecated_error := retained_deprecated_use(input, symbol, report); deprecated_error != .None {return {}, deprecated_error}
+	if deprecated_error := retained_deprecated_use(input, resolved.symbol, report); deprecated_error != .None {return {}, deprecated_error}
 	if resolved.mode == .Generic_Procedure && !allow_generic_procedure {
 		return retained_expr_uncovered(input, report)
 	}

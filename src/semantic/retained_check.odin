@@ -195,11 +195,17 @@ retained_lookup_checked :: proc(input: Retained_Check_Input, name: string, repor
 			if artifact_error != .None {return 0, artifact_error}
 			if symbol == 0 || u64(symbol) > u64(len(artifact.symbols)) {return 0, .Invalid_Symbol}
 			if artifact.symbols[int(symbol) - 1].kind != .Import_Name {
-				return retained_universe_declaration(data, symbol), .None
+				symbol = retained_universe_declaration(data, symbol)
+				if deprecated_error := retained_deprecated_use(input, symbol, report); deprecated_error != .None {return 0, deprecated_error}
+				return symbol, .None
 			}
 		}
 	}
-	return retained_universe_declaration(data, symbol), error
+	symbol = retained_universe_declaration(data, symbol)
+	if error == .None {
+		if deprecated_error := retained_deprecated_use(input, symbol, report); deprecated_error != .None {return 0, deprecated_error}
+	}
+	return symbol, error
 }
 
 @(private="package", require_results)

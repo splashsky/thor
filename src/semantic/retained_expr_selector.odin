@@ -79,6 +79,7 @@ retained_expr_selector_internal :: proc(input: Retained_Check_Input, report: ^Un
 	if !exported {
 		return retained_package_selector_error(input, report, node, target_scope, base_name, member_name, true)
 	}
+	if deprecated_error := retained_deprecated_use(input, symbol, report); deprecated_error != .None {return {}, deprecated_error}
 	if target_scope == data.builtin_package_scope {
 		value, builtin_error := retained_builtin_package_operand(input.checker, symbol)
 		if builtin_error == .None {
@@ -96,6 +97,7 @@ retained_expr_selector_internal :: proc(input: Retained_Check_Input, report: ^Un
 	if intrinsic_error != .Unresolved {return {}, intrinsic_error}
 	entity, entity_error := retained_resolved_entity(input.checker, symbol)
 	if entity_error == .None {
+		if deprecated_error := retained_deprecated_use(input, entity.symbol, report); deprecated_error != .None {return {}, deprecated_error}
 		if dependency_error := retained_reference_dependency(input, symbol, member.span); dependency_error != .None {
 			return {}, dependency_error
 		}
@@ -130,6 +132,8 @@ retained_expr_selector_internal :: proc(input: Retained_Check_Input, report: ^Un
 	resolved, resolve_error := retained_resolve_entity(input, symbol, report)
 	if resolve_error == .Unresolved {return retained_expr_uncovered(input, report)}
 	if resolve_error != .None {return {}, resolve_error}
+	if deprecated_error := retained_deprecated_use(input, symbol, report); deprecated_error != .None {return {}, deprecated_error}
+	if deprecated_error := retained_deprecated_use(input, resolved.symbol, report); deprecated_error != .None {return {}, deprecated_error}
 	if resolved.mode == .Generic_Procedure && !allow_generic_procedure {
 		return retained_expr_uncovered(input, report)
 	}

@@ -168,6 +168,7 @@ retained_prepare_procedure_signature :: proc(input: Retained_Check_Input, report
 	instrumentation := Retained_Instrumentation_Policy.Default
 	optimization := Retained_Procedure_Optimization_Mode.Default
 	cold := Retained_Cold_Policy.Unknown
+	deprecation := Exact_ID(0)
 	features: Retained_Procedure_Features
 	no_sanitize := u8(0)
 	if declaration.parent != 1 {
@@ -178,7 +179,7 @@ retained_prepare_procedure_signature :: proc(input: Retained_Check_Input, report
 		}
 		if !disabled_init_fini {
 			attribute_error: Error
-			require_results, attribute_error = retained_procedure_attributes(input, entry.collected.declaration, entry.conditional_selected, report, &disabled_false, &lifecycle, &deferred, &link, &instrumentation, &optimization, &features, &no_sanitize, &cold)
+			require_results, attribute_error = retained_procedure_attributes(input, entry.collected.declaration, entry.conditional_selected, report, &disabled_false, &lifecycle, &deferred, &link, &instrumentation, &optimization, &features, &no_sanitize, &cold, &deprecation)
 			if attribute_error != .None {return 0, 0, attribute_error}
 		}
 	}
@@ -217,7 +218,7 @@ retained_prepare_procedure_signature :: proc(input: Retained_Check_Input, report
 	if polymorphic_scope != 0 {
 		if lifecycle != .Invalid || deferred.kind != .None || link.seen_name || link.seen_prefix ||
 		   link.seen_suffix || link.seen_linkage || link.seen_require || link.seen_export ||
-		   instrumentation != .Default || optimization != .Default || no_sanitize != 0 {
+		   instrumentation != .Default || optimization != .Default || no_sanitize != 0 || deprecation != 0 {
 			return 0, 0, retained_uncovered_node(input, report)
 		}
 		artifact, artifact_error := artifact_data(data.artifact)
@@ -327,6 +328,11 @@ retained_prepare_procedure_signature :: proc(input: Retained_Check_Input, report
 	}
 	if policy_error := retained_record_procedure_inline_policy(input.checker, input.retention_owner, inline_policy); policy_error != .None {
 		return 0, 0, policy_error
+	}
+	if deprecation != 0 {
+		if deprecation_error := retained_record_procedure_deprecation(input.checker, input.retention_owner, deprecation); deprecation_error != .None {
+			return 0, 0, deprecation_error
+		}
 	}
 	return signature, body, .None
 }

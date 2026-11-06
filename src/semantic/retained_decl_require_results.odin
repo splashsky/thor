@@ -5,7 +5,7 @@ import "../source"
 import "../syntax"
 
 @(private="package", require_results)
-retained_procedure_attributes :: proc(input: Retained_Check_Input, declaration: syntax.Node_ID, selected: bool, report: ^Uncovered_Report, disabled_false: ^bool = nil, lifecycle: ^Retention_Root_Reason = nil, deferred: ^Retained_Deferred_Procedure = nil, link: ^Retained_Procedure_Link = nil, instrumentation: ^Retained_Instrumentation_Policy = nil, optimization: ^Retained_Procedure_Optimization_Mode = nil, features: ^Retained_Procedure_Features = nil, no_sanitize: ^u8 = nil, cold: ^Retained_Cold_Policy = nil) -> (bool, Error) {
+retained_procedure_attributes :: proc(input: Retained_Check_Input, declaration: syntax.Node_ID, selected: bool, report: ^Uncovered_Report, disabled_false: ^bool = nil, lifecycle: ^Retention_Root_Reason = nil, deferred: ^Retained_Deferred_Procedure = nil, link: ^Retained_Procedure_Link = nil, instrumentation: ^Retained_Instrumentation_Policy = nil, optimization: ^Retained_Procedure_Optimization_Mode = nil, features: ^Retained_Procedure_Features = nil, no_sanitize: ^u8 = nil, cold: ^Retained_Cold_Policy = nil, deprecation: ^Exact_ID = nil) -> (bool, Error) {
 	node, error := syntax.node(input.tree, declaration)
 	if error != .None || node.parent == 0 {return false, .Invalid_Value}
 	parent, parent_error := syntax.node(input.tree, node.parent)
@@ -47,6 +47,7 @@ retained_procedure_attributes :: proc(input: Retained_Check_Input, declaration: 
 	found, found_private, found_builtin, found_disabled, found_features := false, false, false, false, false
 	found_lifecycle := Retention_Root_Reason.Invalid
 	found_deferred: Retained_Deferred_Procedure
+	found_deprecation := Exact_ID(0)
 	nested_instrumentation := Retained_Instrumentation_Policy.Default
 	effective_instrumentation := instrumentation
 	if effective_instrumentation == nil && input.lexical_body != nil && input.enclosing_procedure != 0 {
@@ -110,6 +111,15 @@ retained_procedure_attributes :: proc(input: Retained_Check_Input, declaration: 
 			case "builtin":
 				if found_builtin || !builtin || value != 0 {return false, retained_uncovered_node(input, report)}
 				found_builtin = true
+			case "deprecated":
+				if deprecation == nil || found_deprecation != 0 {return false, retained_uncovered_node(input, report)}
+				exact, present, value_error := retained_foreign_import_attribute_value(input, name, single, report)
+				if value_error != .None {return false, value_error}
+				if !present {return false, retained_uncovered_node(input, report)}
+				data := (^Retained_Checker_Data)(input.checker)
+				value := data.values[int(exact) - 1].value
+				if value.kind != .String || len(value.string_value) == 0 {return false, retained_uncovered_node(input, report)}
+				found_deprecation = exact
 			case "disabled":
 				if disabled_false == nil || found_disabled {return false, retained_uncovered_node(input, report)}
 				exact, present, value_error := retained_foreign_import_attribute_value(input, name, single, report)
@@ -222,6 +232,7 @@ retained_procedure_attributes :: proc(input: Retained_Check_Input, declaration: 
 	}
 	if lifecycle != nil {lifecycle^ = found_lifecycle}
 	if deferred != nil {deferred^ = found_deferred}
+	if deprecation != nil {deprecation^ = found_deprecation}
 	if found_features {
 		feature_input := input
 		feature_input.node = node.parent
@@ -238,7 +249,7 @@ retained_procedure_attributes :: proc(input: Retained_Check_Input, declaration: 
 	   found_lifecycle == .Invalid && found_deferred.kind == .None && !found_link &&
 	   (effective_instrumentation == nil || effective_instrumentation^ == .Default) &&
 	   (optimization == nil || optimization^ == .Default) && !found_features &&
-	   (no_sanitize == nil || no_sanitize^ == 0) && (cold == nil || cold^ == .Unknown) {
+	   (no_sanitize == nil || no_sanitize^ == 0) && (cold == nil || cold^ == .Unknown) && found_deprecation == 0 {
 		return false, retained_uncovered_node(input, report)
 	}
 	if nested_instrumentation != .Default {
