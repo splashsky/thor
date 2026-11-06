@@ -259,20 +259,10 @@ is_blank :: proc "contextless" (name: string) -> bool {
 // skips private members; same-artifact collection keeps them.
 @(private="package", require_results)
 scope_member :: proc "contextless" (data: ^Artifact_Data, scope: Scope_ID, name: string, external: bool) -> Symbol_ID {
-	for symbol, i in data.symbols {
-		if symbol.scope != scope {
-			continue
-		}
-		member := member_name(data, symbol)
-		if member == "" || member != name {
-			continue
-		}
-		if external && symbol.private {
-			continue
-		}
-		return Symbol_ID(i + 1)
-	}
-	return 0
+	if name == "" || len(data.scope_names) == 0 {return 0}
+	position := scope_name_slot(data, data.scope_names[:], scope, name)
+	slot := data.scope_names[position]
+	return slot.exported if external else slot.first
 }
 
 @(private="package")

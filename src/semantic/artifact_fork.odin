@@ -17,6 +17,12 @@ fork_artifact :: proc(original: Artifact, allocator: mem.Allocator) -> (Artifact
 	if copy_error != .None { return nil, copy_error }
 	copy.retained_layout = source.retained_layout
 	copy.retained_layout_bound = source.retained_layout_bound
+	copy.scope_name_count = source.scope_name_count
+	if len(source.scope_names) > 0 {
+		slots, allocation_error := make([dynamic]Scope_Name_Slot, 0, len(source.scope_names), allocator)
+		copy.scope_names = slots
+		if allocation_error != nil || cap(slots) < len(source.scope_names) {return nil, .Allocation_Failed}
+	}
 	if len(source.constant_returns) > 0 {
 		items, allocation_error := make([dynamic]Constant_Return, 0, len(source.constant_returns), allocator)
 		copy.constant_returns = items
@@ -71,6 +77,7 @@ fork_artifact :: proc(original: Artifact, allocator: mem.Allocator) -> (Artifact
 	   !fork_table(&copy.symbols, source.symbols[:]) ||
 	   !fork_table(&copy.scope_last_symbol, source.scope_last_symbol[:]) ||
 	   !fork_table(&copy.previous_symbol, source.previous_symbol[:]) ||
+	   !fork_table(&copy.scope_names, source.scope_names[:]) ||
 	   !fork_table(&copy.types, source.types[:]) ||
 	   !fork_table(&copy.named_types, source.named_types[:]) ||
 	   !fork_table(&copy.constants, source.constants[:]) ||

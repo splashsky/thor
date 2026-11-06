@@ -83,6 +83,7 @@ retained_generic_rollback :: proc(checker: Retained_Checker, saved: Retained_Gen
 	resize(&data.thread_local_variables, saved.thread_local_variables)
 	for i := len(artifact.symbols); i > saved.symbols; {
 		i -= 1
+		scope_name_remove(artifact, Symbol_ID(i + 1))
 		scope := artifact.symbols[i].scope
 		artifact.scope_last_symbol[int(scope) - 1] = artifact.previous_symbol[i]
 	}

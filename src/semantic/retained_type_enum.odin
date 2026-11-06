@@ -136,6 +136,11 @@ retained_enum_add_field :: proc(artifact: Artifact, enum_type, value_type: Type_
 	   member && (u64(len(data.symbols)) >= u64(max(u32)) || u64(len(data.enum_values)) >= u64(max(u32))) {
 		return 0, .Too_Large
 	}
+	if member {
+		if index_error := scope_name_prepare(data, info.members, string(name_copy)); index_error != .None {
+			return 0, index_error
+		}
+	}
 	if reserve(&data.pool, len(data.pool) + pool_extra) != nil ||
 	   reserve(&data.constants, len(data.constants) + 1) != nil ||
 	   member && (reserve(&data.symbols, len(data.symbols) + 1) != nil ||

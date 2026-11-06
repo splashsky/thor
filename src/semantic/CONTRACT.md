@@ -103,6 +103,12 @@ symbol IDs can be reused. Concrete-type proof traverses only the relevant scope
 members and does not allocate or retain a proof across artifact mutations.
 Procedure parameter-name collision checks and result tuple construction also
 use this index; result elements retain their original insertion order.
+The artifact also maintains a private `(scope, name)` lookup index while
+symbols are inserted. It records the first member and the first non-private
+member independently, including duplicate names. Lookup allocates nothing and
+never rescans a scope. Index storage uses the artifact allocator; failure to
+grow it leaves the existing prefix valid. Forks copy it independently, and
+generic rollback removes entries before symbol handles and pool text are reused.
 
 For a registered named struct, declaration checking can diagnose self-cycles
 through represented struct fields and fixed arrays after checking all fields.

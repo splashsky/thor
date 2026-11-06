@@ -33,19 +33,12 @@ retained_name_index_destroy :: proc(index: ^Retained_Name_Index) {
 }
 
 @(private="package", require_results)
-retained_name_hash :: proc "contextless" (scope: Scope_ID, name: string) -> u64 {
-	hash := (u64(14695981039346656037) ~ u64(scope)) * u64(1099511628211)
-	for byte in name {hash = (hash ~ u64(byte)) * u64(1099511628211)}
-	return hash
-}
-
-@(private="package", require_results)
 retained_name_index_add :: proc(data: ^Artifact_Data, slots: []Symbol_ID, id: Symbol_ID) -> bool {
 	symbol := data.symbols[int(id) - 1]
 	if symbol.kind == .Import_Name && data.scopes[int(symbol.scope) - 1].kind != .File {return false}
 	name := member_name(data, symbol)
 	if name == "" {return false}
-	position := int(retained_name_hash(symbol.scope, name) % u64(len(slots)))
+	position := int(scope_name_hash(symbol.scope, name) % u64(len(slots)))
 	for slots[position] != 0 {
 		previous := data.symbols[int(slots[position]) - 1]
 		if previous.scope == symbol.scope && member_name(data, previous) == name {return true}

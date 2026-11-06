@@ -135,6 +135,8 @@ Artifact_Data :: struct {
 	symbols:   [dynamic]Symbol,
 	scope_last_symbol: [dynamic]Symbol_ID,
 	previous_symbol: [dynamic]Symbol_ID,
+	scope_names: [dynamic]Scope_Name_Slot,
+	scope_name_count: int,
 	types:     [dynamic]Type_Info,
 	named_types: [dynamic]Type_ID,
 	constants:   [dynamic]Constant,
@@ -248,6 +250,7 @@ destroy_artifact :: proc(artifact: ^Artifact) {
 	delete(data.symbols)
 	delete(data.scope_last_symbol)
 	delete(data.previous_symbol)
+	delete(data.scope_names)
 	delete(data.types)
 	delete(data.named_types)
 	delete(data.constants)
@@ -363,6 +366,9 @@ artifact_symbol :: proc(artifact: Artifact, name: string, scope: Scope_ID, kind:
 	if u64(len(data.symbols)) >= u64(max(u32)) || u64(len(data.pool)) + u64(len(name)) > u64(max(u32)) {
 		return 0, .Too_Large
 	}
+	if index_error := scope_name_prepare(data, scope, name); index_error != .None {
+		return 0, index_error
+	}
 	if reserve(&data.pool, len(data.pool) + len(name)) != nil || reserve(&data.symbols, len(data.symbols) + 1) != nil ||
 	   reserve(&data.previous_symbol, len(data.previous_symbol) + 1) != nil {
 		return 0, .Allocation_Failed
@@ -378,6 +384,7 @@ artifact_symbol :: proc(artifact: Artifact, name: string, scope: Scope_ID, kind:
 artifact_index_last_symbol :: proc(data: ^Artifact_Data, scope: Scope_ID) {
 	append(&data.previous_symbol, data.scope_last_symbol[int(scope) - 1])
 	data.scope_last_symbol[int(scope) - 1] = Symbol_ID(len(data.symbols))
+	scope_name_insert(data, Symbol_ID(len(data.symbols)))
 }
 
 // Records the no-alias policy on one parameter symbol before publication.
