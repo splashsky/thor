@@ -1398,7 +1398,8 @@ graph_retained_test_list :: proc(path: string, entries: []platform.Directory_Ent
 		entries[0] = {string(pool[:len(name)]), .File}
 		return 1, .None
 	}
-	if path != "/retained" && path != "/retained-unknown" && path != "/retained-intrinsic" &&
+	if path != "/retained-generic-feature" && path != "/retained-generic-feature-wrapped" &&
+	   path != "/retained" && path != "/retained-unknown" && path != "/retained-intrinsic" &&
 	   path != "/retained-builtin" && path != "/retained-builtin-missing" && path != "/retained-intrinsic-atomic" &&
 	   path != "/retained-intrinsic-fast" && path != "/retained-intrinsic-fast-unknown" &&
 	   path != "/retained-import-when" && path != "/retained-import-when-shadow" && path != "/retained-package-inventory" &&
@@ -1721,6 +1722,12 @@ graph_retained_test_list :: proc(path: string, entries: []platform.Directory_Ent
 graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.File_Error) {
 	text := ""
 	switch path {
+	case "/retained-generic-feature/a.odin":
+		text = "package p\n@(enable_target_feature=\"avx2\") add :: #force_inline proc \"c\" (x: int, $N: int) -> int {return x + N}\n@(enable_target_feature=\"avx2\") use :: proc() {_ = add(1, 2)}\n"
+	case "/retained-generic-feature-wrapped/a.odin":
+		text = "package p\n@(enable_target_feature=(\"avx2\")) add :: (#force_inline proc \"c\" (x: (int), $N: (int)) -> (int) {return (x + N)})\n@(enable_target_feature=(\"avx2\")) use :: proc() {_ = (add)((1), (2))}\n"
+	case "/retained-generic-feature/b.odin", "/retained-generic-feature-wrapped/b.odin":
+		text = "package p\n"
 	case "/runtime-builtin/base/runtime/runtime.odin":
 		text = "package runtime\n@builtin Maybe_Test :: union($T: typeid) {T}\n"
 	case "/runtime-builtin-wrapped/base/runtime/runtime.odin":
@@ -3823,6 +3830,25 @@ graph_retained_program_receives_optimization_mode :: proc(t: ^testing.T) {
 		result, error := graph_retained_program(&graph, default_check_description(), context.allocator, metadata = metadata)
 		testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
 		testing.expect_value(t, result.stage, semantic.Retained_Program_Stage.Completeness)
+	}
+}
+
+@(test)
+graph_retained_generic_feature_signature_reaches_call_policy :: proc(t: ^testing.T) {
+	for path in ([?]string{"/retained-generic-feature", "/retained-generic-feature-wrapped"}) {
+		fs := platform.File_System{graph_retained_test_list, graph_retained_test_read, graph_test_canonical, platform.hash_bytes}
+		graph := graph_create(fs, context.allocator)
+		defer graph_free(&graph)
+		graph.options.no_entry_point = true
+		budget := diagnostic.Budget{limit = 36}
+		graph.budget = &budget
+		graph_prepare(&graph, platform.Environment{graph_test_environment}, "/libs", path, nil)
+		if !graph.tool_failure {graph_load(&graph, ".odin", Build_Config{"windows", "amd64"}, true)}
+		if !testing.expect(t, !graph.tool_failure && !graph_retained_has_error(&graph)) {return}
+		result, error := graph_retained_program(&graph, default_check_description(), context.allocator, target_feature_mode = .Default)
+		testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
+		testing.expect_value(t, result.stage, semantic.Retained_Program_Stage.Bodies)
+		testing.expect_value(t, result.first_kind, syntax.Kind.Call_Expression)
 	}
 }
 

@@ -1,5 +1,9 @@
 {
   "cases": [
+    {"id": "m3generics_target_feature", "category": "type_acceptance", "path": "cases/m3generics_target_feature", "mode": "check", "compile_exit": 0, "flags": ["-thread-count:1"]},
+    {"id": "m3generics_target_feature_wrapped", "category": "type_acceptance", "path": "cases/m3generics_target_feature_wrapped", "mode": "check", "compile_exit": 0, "flags": ["-thread-count:1"]},
+    {"id": "m3generics_target_feature_mismatch", "category": "type_rejection", "path": "cases/m3generics_target_feature_mismatch", "mode": "check", "compile_exit": 1, "flags": ["-thread-count:1"], "diagnostic_contains": "Inlined procedure enables target feature"},
+    {"id": "m3generics_target_feature_mismatch_wrapped", "category": "type_rejection", "path": "cases/m3generics_target_feature_mismatch_wrapped", "mode": "check", "compile_exit": 1, "flags": ["-thread-count:1"], "diagnostic_contains": "Inlined procedure enables target feature"},
     {"id": "m3builtin_volatile", "category": "type_acceptance", "path": "cases/m3builtin_volatile", "mode": "check", "compile_exit": 0, "flags": ["-thread-count:1"]},
     {"id": "m3builtin_volatile_wrapped", "category": "type_acceptance", "path": "cases/m3builtin_volatile_wrapped", "mode": "check", "compile_exit": 0, "flags": ["-thread-count:1"]},
     {"id": "m3builtin_volatile_nonpointer", "category": "type_rejection", "path": "cases/m3builtin_volatile_nonpointer", "mode": "check", "compile_exit": 1, "flags": ["-thread-count:1"], "diagnostic_contains": "Expected a pointer for 'volatile_load'"},

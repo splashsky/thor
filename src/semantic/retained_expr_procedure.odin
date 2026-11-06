@@ -192,7 +192,7 @@ retained_prepare_procedure_signature :: proc(input: Retained_Check_Input, report
 	if polymorphic_scope != 0 {
 		if lifecycle != .Invalid || deferred.kind != .None || link.seen_name || link.seen_prefix ||
 		   link.seen_suffix || link.seen_linkage || link.seen_require || link.seen_export ||
-		   instrumentation != .Default || optimization != .Default || features.required != 0 || features.enabled != 0 || no_sanitize != 0 {
+		   instrumentation != .Default || optimization != .Default || no_sanitize != 0 {
 			return 0, 0, retained_uncovered_node(input, report)
 		}
 		artifact, artifact_error := artifact_data(data.artifact)
@@ -204,6 +204,14 @@ retained_prepare_procedure_signature :: proc(input: Retained_Check_Input, report
 		nested.scope = polymorphic_scope
 		signature, body, signature_error := retained_prepare_procedure_literal_signature(nested, report)
 		if signature_error != .None {return 0, 0, signature_error}
+		if features.required != 0 || features.enabled != 0 {
+			required, enabled := "", ""
+			if features.required != 0 {required = data.values[int(features.required) - 1].value.string_value}
+			if features.enabled != 0 {enabled = data.values[int(features.enabled) - 1].value.string_value}
+			if feature_error := retained_proc_set_target_features(data.artifact, signature, required, enabled); feature_error != .None {
+				return 0, 0, feature_error
+			}
+		}
 		if disabled_error := retained_false_disabled_signature(input, signature, disabled_false, report); disabled_error != .None {
 			return 0, 0, disabled_error
 		}

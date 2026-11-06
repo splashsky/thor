@@ -3847,6 +3847,11 @@ around it. The checker records the declaration's inline policy with its
 registered symbol; calls with unrepresented inline-policy interactions remain
 uncovered and no lowering is authorized by this fact. Forked trial checkers
 copy the policy and rollback removes policies created after the checkpoint.
+For a bound polymorphic instance, checked target-feature attributes are copied
+to its fresh substituted signature, as for a non-polymorphic procedure.
+Calls through feature-bearing signatures remain uncovered until the call's
+target and inline policy are proven; the copied attributes alone do not prove
+the call or authorize lowering.
 It accepts a direct
 block or a region containing one block, and a fixed, non-polymorphic
 signature with no defaults or explicit calling convention. A `-> !` result
