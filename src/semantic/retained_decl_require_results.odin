@@ -151,11 +151,31 @@ retained_procedure_attributes :: proc(input: Retained_Check_Input, declaration: 
 					return false, instrumentation_error
 				}
 			case "no_sanitize_address", "no_sanitize_memory", "no_sanitize_thread":
-				if no_sanitize == nil || value != 0 {return false, retained_uncovered_node(input, report)}
+				if no_sanitize == nil {return false, retained_uncovered_node(input, report)}
 				bit := u8(1)
 				if spelling == "no_sanitize_memory" {bit = 2}
 				if spelling == "no_sanitize_thread" {bit = 4}
 				if no_sanitize^ & bit != 0 {return false, retained_uncovered_node(input, report)}
+				if value != 0 {
+					assign, assign_error := syntax.node(input.tree, value)
+					argument, argument_error := syntax.next_sibling(input.tree, value)
+					if assign_error != .None || assign.kind != .Operator || assign.tokens.end != assign.tokens.start + 1 ||
+					   argument_error != .None || argument == 0 {return false, .Invalid_Value}
+					assign_token, assign_token_error := syntax.token(input.tree, assign.tokens.start)
+					if assign_token_error != .None || assign_token.kind != .Assign || assign_token.span != assign.span {return false, .Invalid_Value}
+					argument_node, node_error := syntax.node(input.tree, argument)
+					if node_error != .None {return false, .Invalid_Value}
+					if argument_node.kind == .Value_Region {
+						argument, argument_error = syntax.first_child(input.tree, argument)
+						if argument_error != .None || argument == 0 {return false, .Invalid_Value}
+						argument_node, node_error = syntax.node(input.tree, argument)
+						after_argument, after_argument_error := syntax.next_sibling(input.tree, argument)
+						if node_error != .None || after_argument_error != .None || after_argument != 0 {return false, .Invalid_Value}
+					}
+					if diagnostic_error := retained_foreign_import_attribute_message(
+						input, argument_node.span, "'", spelling, "' expects no parameter", report,
+					); diagnostic_error != .None {return false, diagnostic_error}
+				}
 				no_sanitize^ |= bit
 			case "optimization_mode":
 				if optimization_error := retained_optimization_attribute(input, name, single, optimization, report); optimization_error != .None {

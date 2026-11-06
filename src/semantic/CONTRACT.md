@@ -3968,7 +3968,9 @@ instantiations with exclusions remain uncovered. The exclusions do not alter
 checking of non-generic procedure bodies. Direct calls retain the callee
 dependency without treating its exclusions as call effects. The exclusion
 facts do not establish the selected sanitizer configuration or authorize
-lowering. Values and duplicate exclusions remain uncovered.
+lowering. A supplied argument is diagnosed at the argument without evaluating
+it, and the exclusion is still recorded; without a diagnostic sink the argument
+remains uncovered. Duplicate exclusions remain uncovered.
 Checked procedure `optimization_mode` values `none` and `favor_size` are
 retained independently of type identity. A `none` attribute combined with
 `#force_inline` records the selected reference's conflict at the procedure

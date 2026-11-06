@@ -1718,6 +1718,7 @@ graph_retained_test_list :: proc(path: string, entries: []platform.Directory_Ent
 	   path != "/retained-no-sanitize-generic" && path != "/retained-no-sanitize-generic-wrapped" &&
 	   path != "/retained-no-sanitize-procedure" && path != "/retained-no-sanitize-procedure-wrapped" &&
 	   path != "/retained-no-sanitize-value" && path != "/retained-no-sanitize-value-wrapped" &&
+	   path != "/retained-no-sanitize-missing" && path != "/retained-no-sanitize-missing-wrapped" &&
 	   path != "/retained-directive-statement" && path != "/retained-directive-statement-wrapped" &&
 	   path != "/retained-directive-transformed" && path != "/retained-directive-transformed-wrapped" &&
 	   path != "/retained-body-convention" && path != "/retained-body-convention-wrapped" &&
@@ -2305,6 +2306,10 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 		text = "package p\n@(no_sanitize_address=true) f :: proc() {}\n"
 	case "/retained-no-sanitize-value-wrapped/a.odin":
 		text = "package p\n@(no_sanitize_address=(true)) f :: (proc() {})\n"
+	case "/retained-no-sanitize-missing/a.odin":
+		text = "package p\n@(no_sanitize_address=Missing) f :: proc() {}\n"
+	case "/retained-no-sanitize-missing-wrapped/a.odin":
+		text = "package p\n@(no_sanitize_address=(Missing)) f :: (proc() {})\n"
 	case "/retained-directive-statement/a.odin":
 		text = "package p\nLimit :: 1 << 6\n#assert(Limit >= 64)\nf :: proc() {#assert(true)}\n"
 	case "/retained-directive-statement-wrapped/a.odin":
@@ -3165,6 +3170,7 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 	     "/retained-no-sanitize-generic/b.odin", "/retained-no-sanitize-generic-wrapped/b.odin",
 	     "/retained-no-sanitize-procedure/b.odin", "/retained-no-sanitize-procedure-wrapped/b.odin",
 	     "/retained-no-sanitize-value/b.odin", "/retained-no-sanitize-value-wrapped/b.odin",
+	     "/retained-no-sanitize-missing/b.odin", "/retained-no-sanitize-missing-wrapped/b.odin",
 	     "/retained-directive-statement/b.odin", "/retained-directive-statement-wrapped/b.odin",
 	     "/retained-directive-transformed/b.odin", "/retained-directive-transformed-wrapped/b.odin",
 	     "/retained-body-convention/b.odin", "/retained-body-convention-wrapped/b.odin",
@@ -5037,6 +5043,7 @@ graph_retained_program_checks_no_sanitize_attributes :: proc(t: ^testing.T) {
 		{"/retained-no-sanitize-generic", .Completeness}, {"/retained-no-sanitize-generic-wrapped", .Completeness},
 		{"/retained-no-sanitize-procedure", .Completeness}, {"/retained-no-sanitize-procedure-wrapped", .Completeness},
 		{"/retained-no-sanitize-value", .Resolution}, {"/retained-no-sanitize-value-wrapped", .Resolution},
+		{"/retained-no-sanitize-missing", .Resolution}, {"/retained-no-sanitize-missing-wrapped", .Resolution},
 	}) {
 		fs := platform.File_System{graph_retained_test_list, graph_retained_test_read, graph_test_canonical, platform.hash_bytes}
 		graph := graph_create(fs, context.allocator)
@@ -5050,6 +5057,23 @@ graph_retained_program_checks_no_sanitize_attributes :: proc(t: ^testing.T) {
 		result, error := graph_retained_program(&graph, default_check_description(), context.allocator)
 		testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
 		testing.expectf(t, result.stage == example.stage, "%s: stage %v, first %v at %v", example.path, result.stage, result.first_kind, result.first)
+		if example.path == "/retained-no-sanitize-value" {
+			testing.expect_value(t, result.first.start, u64(32))
+			testing.expect_value(t, result.first.end, u64(36))
+			testing.expect_value(t, result.first_kind, syntax.Kind.Value_Declaration)
+		} else if example.path == "/retained-no-sanitize-value-wrapped" {
+			testing.expect_value(t, result.first.start, u64(32))
+			testing.expect_value(t, result.first.end, u64(38))
+			testing.expect_value(t, result.first_kind, syntax.Kind.Value_Declaration)
+		} else if example.path == "/retained-no-sanitize-missing" {
+			testing.expect_value(t, result.first.start, u64(32))
+			testing.expect_value(t, result.first.end, u64(39))
+			testing.expect_value(t, result.first_kind, syntax.Kind.Value_Declaration)
+		} else if example.path == "/retained-no-sanitize-missing-wrapped" {
+			testing.expect_value(t, result.first.start, u64(32))
+			testing.expect_value(t, result.first.end, u64(41))
+			testing.expect_value(t, result.first_kind, syntax.Kind.Value_Declaration)
+		}
 	}
 }
 
