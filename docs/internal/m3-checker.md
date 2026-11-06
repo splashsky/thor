@@ -497,7 +497,8 @@ All runs record the reference version and binary digest. Outputs go under
   - optional: `THOR_M3_OUTPUT`, `THOR_M3_OPTIONS`, `THOR_M3_ERROR_LIMIT`,
     `THOR_M3_JSON_ERRORS`, `THOR_M3_STRING_OPTIONS`,
     `THOR_M3_ERROR_POS_STYLE`, `THOR_M3_PANIC_POLICY`,
-    `THOR_M3_INTRINSICS_PROFILE`, `THOR_M3_TARGET_FEATURES`.
+    `THOR_M3_INTRINSICS_PROFILE`, `THOR_M3_TARGET_FEATURES`,
+    `THOR_M3_BASE_FEATURES`.
   - `THOR_M3_BODY_CENSUS` optionally supplies a second output path together
     with `THOR_M3_OUTPUT`, enabling independent body-stop observations.
   With `THOR_M3_OUTPUT` it calls `retained_check_program` and writes one binary
@@ -508,6 +509,10 @@ All runs record the reference version and binary digest. Outputs go under
   bit, then the fast-math type bit. Set a bit only after verifying the
   selected reference has that exact profile. Target feature overrides are
   applied before constructing this profile.
+- `THOR_M3_BASE_FEATURES` is `1` followed by the comma-separated, unsigned
+  enabled features of an explicitly selected microarchitecture. Its provider
+  must attest the selected reference and environment; omission uses the
+  recorded default profile.
 - `driver.graph_declaration_coverage` (same define, the five required
   variables) is the older collection census; without the define it checks a
   synthetic graph.

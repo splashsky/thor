@@ -51,4 +51,6 @@ Description :: struct {
 	byte_order: Byte_Order,
 	layout: Layout,
 	feature_overrides: string,
+	feature_defaults_known: bool,
+	feature_defaults: string,
 }

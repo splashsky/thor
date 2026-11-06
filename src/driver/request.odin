@@ -102,6 +102,7 @@ validate_request :: proc(request: Request, messages: []diagnostic.Message) -> Re
 	}
 	production_target := request.target
 	production_target.feature_overrides = ""
+	production_target.feature_defaults_known, production_target.feature_defaults = false, ""
 	if request.target.architecture != "" && request.target.operating_system != "" && request.target.abi != "" && request.target.object_format != "" && request.target.pointer_bits != 0 && request.target.pointer_bits % 8 == 0 && (!target.valid_description(request.target) || production_target != target.windows_amd64()) {
 		request_emit(messages, &count, &stop, &exceeded, "REQ002", "The target description is incomplete or inconsistent.", "Inject a complete configured target description.")
 		validation.failure = .Configuration

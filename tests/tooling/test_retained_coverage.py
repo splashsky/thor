@@ -296,6 +296,38 @@ class RetainedCoverageTests(unittest.TestCase):
         _, _, _, unsupported = retained_coverage.checking_options(["-target-features:?"], mode="run")
         self.assertEqual(unsupported, ["-target-features:?"])
 
+    def test_microarchitecture_requires_verified_feature_listing(self):
+        flags = ["-microarch:haswell"]
+        self.assertEqual(retained_coverage.checking_options(flags, mode="run")[3], [])
+        self.assertEqual(retained_coverage.checking_options(flags, mode="check")[3], flags)
+        self.assertEqual(retained_coverage.checking_options(["-microarch:native"], mode="run")[3], [])
+        listing = ("Possible -target-features for target amd64 are:\n\n"
+                   "\tavx2 (implied by current microarch haswell)\n"
+                   "\tneon\n\tsse2 (implied by current microarch haswell)\n")
+        self.assertEqual(retained_coverage.microarchitecture_defaults(listing, "amd64", "haswell"), "avx2,sse2")
+        self.assertIsNone(retained_coverage.microarchitecture_defaults(listing, "amd64", "other"))
+        self.assertIsNone(retained_coverage.microarchitecture_defaults("invalid", "amd64", "haswell"))
+        native = "[DEBUG] Default microarch features: +sse2,-avx2,+avx,-avx,+avx2\n"
+        self.assertEqual(retained_coverage.native_microarchitecture_defaults(native), "avx2,sse2")
+        self.assertIsNone(retained_coverage.native_microarchitecture_defaults("[DEBUG] Default microarch features: avx2\n"))
+
+        case = {"id": "test-microarch", "path": "cases/example", "mode": "run", "flags": flags}
+        config = {"environment": {}, "source_suffix": ".odin", "timeouts": {"compile_seconds": 1}}
+        environments = []
+
+        def timeout(*args, **kwargs):
+            environments.append(kwargs["env"])
+            raise retained_coverage.subprocess.TimeoutExpired(args[0], 1)
+
+        with patch.dict(os.environ, {"THOR_M3_BASE_FEATURES": "untrusted"}), \
+             patch.object(retained_coverage, "reference_microarchitecture_defaults", return_value="avx2,sse2"), \
+             patch.object(retained_coverage, "measured_probe", side_effect=timeout):
+            retained_coverage.evaluate(
+                case, probe=Path("probe"), reference=Path("reference"), root=Path("root"),
+                output=retained_coverage.ROOT / "build", config=config, kinds=["File"],
+                target_os="windows", target_arch="amd64", reference_sha256="digest")
+        self.assertEqual(environments[0]["THOR_M3_BASE_FEATURES"], "1avx2,sse2")
+
     def test_string_options_preserve_values_and_reject_unproven_flags(self):
         _, _, data, unsupported = retained_coverage.checking_options(
             ["-define:X=a=b", "-custom-attribute:first,second", "--define:Y=é"])

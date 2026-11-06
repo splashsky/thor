@@ -6579,7 +6579,7 @@ graph_retained_target_selection :: proc(t: ^testing.T) {
 when #config(THOR_M3_COVERAGE, false) {
 	@(test)
 	graph_retained_development :: proc(t: ^testing.T) {
-		root_storage, input_storage, suffix_storage, os_storage, arch_storage, target_storage, output_storage, option_storage, limit_storage, json_storage, string_storage, style_storage, panic_storage, intrinsic_storage, feature_storage, reference_storage, census_storage: [8192]u8
+		root_storage, input_storage, suffix_storage, os_storage, arch_storage, target_storage, output_storage, option_storage, limit_storage, json_storage, string_storage, style_storage, panic_storage, intrinsic_storage, feature_storage, base_feature_storage, reference_storage, census_storage: [8192]u8
 		environment := platform.default_environment()
 		root_size, root_error := environment.read("THOR_M3_ROOT", root_storage[:])
 		input_size, input_error := environment.read("THOR_M3_INPUT", input_storage[:])
@@ -6600,6 +6600,7 @@ when #config(THOR_M3_COVERAGE, false) {
 		panic_size, panic_error := environment.read("THOR_M3_PANIC_POLICY", panic_storage[:])
 		intrinsic_size, intrinsic_error := environment.read("THOR_M3_INTRINSICS_PROFILE", intrinsic_storage[:])
 		feature_size, feature_error := environment.read("THOR_M3_TARGET_FEATURES", feature_storage[:])
+		base_feature_size, base_feature_error := environment.read("THOR_M3_BASE_FEATURES", base_feature_storage[:])
 		reference_size, reference_error := environment.read("THOR_M3_REFERENCE_SHA256", reference_storage[:])
 		if !testing.expect(t, root_error == .None && input_error == .None && suffix_error == .None &&
 		                      os_error == .None && arch_error == .None &&
@@ -6608,6 +6609,11 @@ when #config(THOR_M3_COVERAGE, false) {
 		selected := string(target_storage[:target_size]) if target_error == .None else ""
 		description, description_ok := graph_retained_target_description(config, selected)
 		if !testing.expect(t, description_ok) {return}
+		if base_feature_error == .None {
+			if !testing.expect(t, base_feature_size > 0 && base_feature_storage[0] == '1') {return}
+			description.feature_defaults_known = true
+			description.feature_defaults = string(base_feature_storage[1:base_feature_size])
+		} else if !testing.expect(t, base_feature_error == .Not_Found) {return}
 		if feature_error == .None {
 			description.feature_overrides = string(feature_storage[:feature_size])
 			if !target.valid_description(description) {
@@ -6620,6 +6626,15 @@ when #config(THOR_M3_COVERAGE, false) {
 				return
 			}
 		} else if !testing.expect(t, feature_error == .Not_Found) {
+			return
+		}
+		if !target.valid_description(description) {
+			graph: Package_Graph
+			if output_error == .None && output_size > 0 {
+				testing.expect(t, graph_retained_write_result(string(output_storage[:output_size]), &graph, 4, {}))
+			} else {
+				testing.expect(t, false)
+			}
 			return
 		}
 		intrinsics: semantic.Retained_Intrinsics_Metadata

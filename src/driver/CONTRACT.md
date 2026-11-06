@@ -273,9 +273,15 @@ the explicit target description; unknown target features stay uncovered, and
 check-mode feature flags are not forwarded. The harness injects the selected
 reference binary's digest; a match with the generated target profile and a
 validated target establish feature evidence only when no unsupported
-microarchitecture selection is present. With that evidence and the full
-options profile, the probe supplies the default, non-strict procedure feature
-mode only when no target feature overrides are present. Short options profiles
+microarchitecture selection is present. For a represented explicit
+microarchitecture, the harness may attest the complete enabled-feature set
+obtained from the selected reference's target-feature listing, or from its
+debug metadata for a deliberately rejected source when `native` is selected.
+Raw query evidence is retained with the coverage records. The probe borrows
+the set in the target description and never infers it from
+the host. With feature evidence and the full options profile, it supplies the
+non-strict procedure feature mode, including with verified overrides.
+Short options profiles
 do not establish this mode. It also transports
 conservatively validated definition, custom-attribute and vet-package names with
 length-prefixed UTF-8 bytes in a per-case file under `build`; definition values

@@ -53,6 +53,13 @@ so the last selection of a feature wins; omitted features retain the selected
 target's default microarchitecture value. The generated inventories include the
 default microarchitecture for each supported target and record the
 same reference version, digest and command as the default list.
+`feature_defaults_known` optionally attests that `feature_defaults` is the
+complete comma-separated set of enabled, unsigned feature names for the selected
+microarchitecture. The provider must establish this from the selected compiler
+and environment; an empty set is meaningful. Unknown defaults use the recorded
+default microarchitecture and require an empty `feature_defaults` string.
+Names must belong to the selected target inventory, and overrides apply on top.
+The description borrows this string through each consuming call.
 `TARGET_FEATURE_REFERENCE_SHA256` is the generated lowercase hexadecimal
 binary digest for that profile. Comparing it does not itself establish the
 selected microarchitecture or invocation options.
@@ -63,7 +70,7 @@ be enabled; a `-` item requires it to be disabled. A bare sign returns false;
 empty items are ignored. For a valid description, an empty list returns true.
 This operation does not validate names: callers requiring the intrinsic's
 diagnostic must call `target_feature_valid_globally` separately. It does not
-model nondefault microarchitectures.
+infer a nondefault microarchitecture; its effective features must be injected.
 An invalid description returns false. Both calls borrow their input strings for
 the call, allocate and retain nothing, perform no I/O, are deterministic, and
 allow cancellation between calls.

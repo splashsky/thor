@@ -56,7 +56,7 @@ retained_check_procedure_feature_attributes_internal :: proc(input: Retained_Che
 	if input.enclosing_procedure != 0 || input.foreign_syntax {return {}, false, retained_uncovered_node(input, report)}
 	if mode != .Unknown && mode != .Default && mode != .Default_Strict {return {}, false, .Invalid_Value}
 	if mode != .Unknown && !target.valid_description(input.description) {return {}, false, retained_uncovered_node(input, report)}
-	if mode != .Unknown && input.description.feature_overrides != "" && !input.target_features_proven {
+	if mode != .Unknown && (input.description.feature_overrides != "" || input.description.feature_defaults_known) && !input.target_features_proven {
 		return {}, false, retained_uncovered_node(input, report)
 	}
 	data := (^Retained_Checker_Data)(input.checker)

@@ -18,6 +18,7 @@ import time
 
 from common import ROOT, ToolError, capture, command, digest, executable, load_config, reference_executable, stream, write_json
 from corpus import expectations, fingerprint, load_cases, normalized, read_case_list
+from generate_target_features import feature_list
 
 
 HEADER = struct.Struct("<BBHQQIIB")
@@ -161,6 +162,7 @@ def checking_options(flags: list[str], target_os: str | None = None,
     error_pos_seen = False
     target_seen = False
     features_seen = False
+    microarch_seen = False
     definitions = set()
     collection_names = {"base", "core", "vendor", "shared", "system"}
     string_options = bytearray()
@@ -182,6 +184,13 @@ def checking_options(flags: list[str], target_os: str | None = None,
             features_seen = True
             features = word[len("-target-features:"):]
             if mode == "run" and re.fullmatch(r"[A-Za-z0-9_+.,-]+", features):
+                continue
+            unsupported.append(flag)
+            continue
+        if word.startswith("-microarch:") and not microarch_seen:
+            microarch_seen = True
+            microarch = word[len("-microarch:"):]
+            if mode == "run" and re.fullmatch(r"[A-Za-z0-9_.-]+", microarch):
                 continue
             unsupported.append(flag)
             continue
@@ -307,6 +316,63 @@ def checking_options(flags: list[str], target_os: str | None = None,
     bits += "".join("1" if flag in enabled else "0" for flag in
                     ("-bedrock", "-disable-non-constant-globals", "-disable-init-fini"))
     return bits, limit, bytes(string_options), unsupported
+
+
+def microarchitecture_defaults(output: str, architecture: str, microarchitecture: str) -> str | None:
+    try:
+        _, implied = feature_list(output, architecture)
+    except ToolError:
+        return None
+    if set(implied) != {microarchitecture}:
+        return None
+    return ",".join(sorted(implied[microarchitecture]))
+
+
+def native_microarchitecture_defaults(output: str) -> str | None:
+    matches = re.findall(r"(?m)^\[DEBUG\] Default microarch features: ([^\r\n]+)\r?$", output)
+    if len(matches) != 1:
+        return None
+    states = {}
+    for item in matches[0].split(","):
+        if not re.fullmatch(r"[+-][A-Za-z0-9_.-]+", item):
+            return None
+        states[item[1:]] = item[0] == "+"
+    return ",".join(sorted(name for name, enabled in states.items() if enabled))
+
+
+def reference_microarchitecture_defaults(reference: Path, source: Path, target: str,
+                                         architecture: str, microarchitecture: str,
+                                         env: dict, timeout: int, scratch: Path | None = None,
+                                         evidence: Path | None = None) -> str | None:
+    if microarchitecture.lower() == "native":
+        if scratch is None:
+            return None
+        scratch.write_text("package main\n?\n", encoding="utf-8", newline="\n")
+        try:
+            result = capture([str(reference), "build", str(scratch), "-file", f"-target:{target}",
+                              "-microarch:native", "-show-debug-messages",
+                              f"-out:{scratch.with_suffix('.exe')}"], cwd=ROOT, env=env, timeout=timeout)
+        finally:
+            scratch.unlink(missing_ok=True)
+    else:
+        result = capture([str(reference), "build", str(source), f"-target:{target}",
+                          f"-microarch:{microarchitecture}", "-target-features:?"], cwd=ROOT, env=env, timeout=timeout)
+    if evidence is not None:
+        write_json(evidence, result)
+    if result["error"]:
+        raise ToolError(result["error"])
+    code = result["exit_code"]
+    if code is not None and code & 0xFFFFFFFF in {0x80000003, 0xC0000005, 0xC000012D, 0xC0000142, 0xC0000409}:
+        raise ToolError(f"Reference feature query exited with {code}.")
+    if code != 1:
+        return None
+    try:
+        output = (stream(result, "stdout") + stream(result, "stderr")).decode("utf-8")
+    except UnicodeDecodeError:
+        return None
+    if microarchitecture.lower() == "native":
+        return native_microarchitecture_defaults(output)
+    return microarchitecture_defaults(output, architecture, microarchitecture)
 
 
 def selected_error_pos_style(flags: list[str], environment: dict) -> str | None:
@@ -632,6 +698,7 @@ def evaluate(case: dict, *, probe: Path, reference: Path, root: Path, output: Pa
     env = os.environ.copy()
     env.update(config["environment"])
     env.pop("THOR_M3_BODY_CENSUS", None)
+    env.pop("THOR_M3_BASE_FEATURES", None)
     env.pop("THOR_M3_INTRINSICS_PROFILE", None)
     if intrinsics_profile is not None:
         env["THOR_M3_INTRINSICS_PROFILE"] = intrinsics_profile
@@ -702,6 +769,27 @@ def evaluate(case: dict, *, probe: Path, reference: Path, root: Path, output: Pa
             binary.write_bytes(HEADER.pack(3, 0, 0, 0, 0, 0, 0, 0) +
                                struct.pack("<iI", result["exit_code"], 0) + result["stderr"])
     if not unsupported:
+        microarchitecture = next((flag.lstrip("-")[len("microarch:"):] for flag in case["flags"]
+                                  if flag.lstrip("-").startswith("microarch:")), None)
+        if microarchitecture is not None:
+            if selected is None or reference_sha256 is None:
+                return {**record, "status": "uncovered", "construct": "Checking_Options",
+                        "owner": "compose", "flags": [f"-microarch:{microarchitecture}"],
+                        "source": None, "tool_failure": False}
+            try:
+                defaults = reference_microarchitecture_defaults(
+                    reference, source, selected, target_arch, microarchitecture, env,
+                    config["timeouts"]["compile_seconds"],
+                    output / "records" / f"{case['id']}-microarch{config['source_suffix']}",
+                    output / "records" / f"{case['id']}-microarch-query.json")
+            except ToolError as error:
+                return {**record, "status": "uncovered", "construct": "Reference_Failure",
+                        "tool_failure": True, "detail": str(error)}
+            if defaults is None:
+                return {**record, "status": "uncovered", "construct": "Checking_Options",
+                        "owner": "compose", "flags": [f"-microarch:{microarchitecture}"],
+                        "source": None, "tool_failure": False}
+            env["THOR_M3_BASE_FEATURES"] = "1" + defaults
         env.update(THOR_M3_ROOT=str(library), THOR_M3_INPUT=str(source),
                    THOR_M3_SUFFIX=config["source_suffix"], THOR_M3_OS=target_os,
                    THOR_M3_ARCH=target_arch, THOR_M3_OUTPUT=str(binary),

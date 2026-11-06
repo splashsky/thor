@@ -81,9 +81,13 @@ freestanding_amd64_win64 :: proc "contextless" () -> Description {
 @(require_results)
 valid_description :: proc "contextless" (description: Description) -> bool {
 	overrides := description.feature_overrides
+	defaults := description.feature_defaults
 	base := description
 	base.feature_overrides = ""
+	base.feature_defaults_known, base.feature_defaults = false, ""
 	names, _, known := feature_profile(base)
+	if !description.feature_defaults_known && defaults != "" {return false}
+	if description.feature_defaults_known && !feature_defaults_valid(defaults, names) {return false}
 	return known && feature_overrides_valid(overrides, names)
 }
 

@@ -14,11 +14,12 @@ Retained_Feature_Test :: struct {
 	valid: bool,
 	required, enabled: string,
 	target_overrides: string,
+	target_defaults: string,
 	disabled: bool,
 	messages: []string,
 	spans: []string,
 	point: []bool,
-	no_sink, short_sink, mismatch_file, no_text_reader, invalid_target, proven: bool,
+	no_sink, short_sink, mismatch_file, no_text_reader, invalid_target, proven, defaults_known: bool,
 }
 
 @(private="package")
@@ -79,6 +80,7 @@ retained_feature_test_case :: proc(t: ^testing.T, example: Retained_Feature_Test
 	if example.no_text_reader {input.text_reader = {}}
 	if example.invalid_target {input.description = {}}
 	input.description.feature_overrides = example.target_overrides
+	input.description.feature_defaults_known, input.description.feature_defaults = example.defaults_known, example.target_defaults
 	input.target_features_proven = example.proven
 	result, valid, error := semantic.retained_check_procedure_feature_attributes(input, example.mode, &report)
 	if !testing.expectf(t, error == example.error, "%s: expected %v, got %v (no reader %v, bad target %v, mismatched file %v, overrides %v)", example.attributes, example.error, error, example.no_text_reader, example.invalid_target, example.mismatch_file, example.target_overrides) ||
@@ -159,6 +161,8 @@ retained_procedure_target_features :: proc(t: ^testing.T) {
 		{attributes = "require_target_feature=\"sse2\"", mode = .Default, invalid_target = true, error = .Uncovered_Construct},
 		{attributes = "require_target_feature=\"sse2\"", mode = .Default, target_overrides = "-sse2", error = .Uncovered_Construct},
 		{attributes = "require_target_feature=\"sse2\"", mode = .Default, target_overrides = "-sse2", proven = true, valid = true, required = "\"sse2\"", disabled = true},
+		{attributes = "require_target_feature=\"avx2\"", mode = .Default, target_defaults = "sse2,avx2", defaults_known = true, error = .Uncovered_Construct},
+		{attributes = "require_target_feature=\"avx2\"", mode = .Default, target_defaults = "sse2,avx2", defaults_known = true, proven = true, valid = true, required = "\"avx2\""},
 	}) {
 		retained_feature_test_case(t, example)
 	}

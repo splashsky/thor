@@ -708,18 +708,18 @@ semantics.
 Procedure resolution composes these attributes with separately checked
 procedure attributes, including verified private visibility and selected
 file-level conditionals. It copies nonempty validated features to the fresh
-procedure type. Generic header proof checks feature attributes without a
-diagnostic sink; generic instantiations with nonempty features remain
-uncovered. Unmet requirements, wasm enablement, and calls through a type
-carrying features remain uncovered until their additional semantics are
-represented. `target_feature_mode`
+procedure type, including bound generic instances. Generic header proof checks
+feature attributes without a diagnostic sink. Unmet declaration requirements
+and wasm enablement remain uncovered. Calls through a feature-bearing type
+follow the call contract below. `target_feature_mode`
 on checker and program inputs is an independent caller proof; it defaults to
 unknown and must not be inferred from host architecture or feature metadata.
 
 `Retained_Target_Feature_Mode.Default` and `.Default_Strict` are caller proofs
-that the validated target uses its default microarchitecture and feature set,
-without overrides, with strict-target-features disabled and enabled
-respectively. `.Unknown` makes any nonempty feature uncovered. A strict mode
+of strict-target-features being disabled and enabled respectively for the
+validated target. Nondefault feature inputs additionally require the proven
+configuration described below. `.Unknown` makes any nonempty feature
+uncovered. A strict mode
 rewrites a nonempty enabled feature to required after conflict checking.
 Features are globally validated before default enablement is queried; no host
 policy is inferred. Diagnostics are owned by the supplied sink; a missing sink
@@ -2375,8 +2375,10 @@ closed rather than inferring a result. Semantic performs no filesystem I/O.
 `target_features_proven` is false when the selected features are unknown.
 It may be true only when the caller has established that the selected
 reference/compiler metadata match the target component's recorded profile, the
-target uses its default microarchitecture, and `description.feature_overrides`
-contains the exact selected override list. This proof applies for the duration
+target uses its default microarchitecture or `description.feature_defaults`
+contains the verified selected microarchitecture's complete enabled-feature set,
+and `description.feature_overrides` contains the exact selected override list.
+This proof applies for the duration
 of the call; the checker does not infer it from the host or target layout.
 Proven overrides also participate in declaration-time required-feature checks.
 `check_retained_expression` and
@@ -2759,8 +2761,8 @@ non-string scalar values or types report the expected constant-string-or-procedu
 diagnostic and recover with the untyped constant `true`; a missing sink fails
 closed. Procedure operands and procedure type operands use their checked
 required or enabled feature string; a procedure without either reports the
-reference diagnostic and recovers with true. Unknown configurations,
-microarchitecture overrides and other unrepresented diagnostics fail closed.
+reference diagnostic and recovers with true. Unknown configurations and other
+unrepresented diagnostics fail closed.
 The retained `atomic_load` checks an ordinary pointer to a represented atomic
 basic, enum, bit-field, bit-set or pointer-like type and returns a value with the
 original pointee type.

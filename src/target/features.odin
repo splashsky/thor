@@ -49,6 +49,16 @@ feature_overrides_valid :: proc "contextless" (features, names: string) -> bool 
 	}
 }
 
+@(private="package")
+feature_defaults_valid :: proc "contextless" (features, names: string) -> bool {
+	position := 0
+	for {
+		item := next_feature(features, &position)
+		if item == "" {return true}
+		if item[0] == '+' || item[0] == '-' || !feature_list_contains(names, item) {return false}
+	}
+}
+
 @(require_results)
 target_feature_valid_globally :: proc "contextless" (features: string) -> (ok: bool, invalid: string) {
 	position := 0
@@ -76,6 +86,7 @@ target_feature_valid_for_target :: proc "contextless" (description: Description,
 	if !valid_description(description) {return false, ""}
 	base := description
 	base.feature_overrides = ""
+	base.feature_defaults_known, base.feature_defaults = false, ""
 	names, _, _ := feature_profile(base)
 	position := 0
 	for {
@@ -102,7 +113,9 @@ target_feature_enabled_detail :: proc "contextless" (description: Description, f
 	if !valid_description(description) {return false, ""}
 	base := description
 	base.feature_overrides = ""
+	base.feature_defaults_known, base.feature_defaults = false, ""
 	_, defaults, _ := feature_profile(base)
+	if description.feature_defaults_known {defaults = description.feature_defaults}
 	position := 0
 	for {
 		item := next_feature(features, &position)

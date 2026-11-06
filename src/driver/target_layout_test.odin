@@ -71,6 +71,22 @@ target_feature_call_details :: proc(t: ^testing.T) {
 	testing.expect(t, !contains && absent == "+bmi")
 }
 
+// Reference: m3target_microarch_features and its wrapped form.
+@(test)
+target_feature_injected_microarchitecture :: proc(t: ^testing.T) {
+	description := target.windows_amd64()
+	testing.expect(t, !target.target_feature_enabled(description, "avx2"))
+	description.feature_defaults_known, description.feature_defaults = true, "sse2,avx2"
+	testing.expect(t, target.valid_description(description))
+	testing.expect(t, target.target_feature_enabled(description, "avx2"))
+	description.feature_overrides = "-avx2"
+	testing.expect(t, target.target_feature_enabled(description, "-avx2"))
+	description.feature_defaults = "+avx2"
+	testing.expect(t, !target.valid_description(description))
+	description.feature_defaults_known, description.feature_defaults = false, "avx2"
+	testing.expect(t, !target.valid_description(description))
+}
+
 @(test)
 alternate_target_reference_layouts_and_features :: proc(t: ^testing.T) {
 	linux := target.linux_arm64()
