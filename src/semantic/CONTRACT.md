@@ -5536,6 +5536,9 @@ unsigned side is compared as greater-or-equal to an exact integer zero, or
 zero is compared as less-or-equal to an unsigned side. The condition is not
 re-evaluated. The graph check temporarily borrows the current tree and node only
 while evaluating that condition and restores the previous state afterward.
+Parameter defaults whose resolved parameter type is `typeid` record a
+`Typeid_Default` obligation at the unparenthesized type span; result defaults
+remain separate.
 Other scope-usage obligations remain separate. Ledger allocation uses the
 supplied scratch allocator and failure propagates; no source or syntax storage
 is retained. At the final stage the

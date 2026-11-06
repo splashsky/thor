@@ -147,6 +147,19 @@ retained_program_unsigned_loop :: proc(input: Retained_Check_Input, node: syntax
 	return .None
 }
 
+@(private="package", require_results)
+retained_program_typeid_default :: proc(input: Retained_Check_Input, type: Type_ID, type_node: syntax.Node_ID) -> Error {
+	data := (^Retained_Checker_Data)(input.checker)
+	if !data.program_obligations_enabled || type_node == 0 {return .None}
+	basic, basic_error := retained_underlying_basic(data.artifact, type)
+	if basic_error == .Invalid_Kind {return .None}
+	if basic_error != .None {return basic_error}
+	if basic.typed != .Typeid {return .None}
+	_, node, node_error := retained_builtin_unparen(input.tree, type_node)
+	if node_error != .None {return node_error}
+	return retained_program_record_obligation(input.checker, "Typeid_Default", node.span, node.kind)
+}
+
 @(private="package")
 Retained_Program_File_State :: struct {
 	scope: Scope_ID,

@@ -27,7 +27,7 @@ Locations refer to the selected upstream source tree.
 | Conjunctive `where` clause under style vet | `check_expr.cpp:7599-7608` | Unaudited; generic instantiation and file-specific vet policy affect applicability. |
 | Global `when` shadowing under vet | `checker_global.cpp:559-605` | Unaudited; selected conditional sources and file scopes determine applicability. |
 | Boolean bit-field style warning | `check_type.cpp:1378-1401` | Not reachable: the block is disabled by `#if 0` in the selected reference. |
-| Default on a directly written type parameter | `check_type.cpp:3151-3154` | Unmodeled by the retained signature path; `default_typeid_call_reject` and `default_typeid_nil_reject` reach the final barrier despite reference rejection. The old production checker has a separate implementation. |
+| Default on a directly written type parameter | `check_type.cpp:3151-3154` | Resolved `typeid` parameter defaults record `Typeid_Default` in ordinary and deferred generic signatures. The old production checker has a separate implementation. |
 
 Independent single-file reference checks with `-thread-count:1` confirmed
 warnings and exit status 0 for a `[512][513]u8` local, a `for` condition

@@ -667,6 +667,27 @@ graph_retained_unsigned_loop_obligation_uses_checked_operands :: proc(t: ^testin
 }
 
 @(test)
+graph_retained_typeid_default_records_obligation :: proc(t: ^testing.T) {
+	for path in ([?]string{"/retained-typeid-default", "/retained-typeid-default-wrapped"}) {
+		fs := platform.File_System{graph_retained_test_list, graph_retained_test_read, graph_test_canonical, platform.hash_bytes}
+		graph := graph_create(fs, context.allocator)
+		graph.options.no_entry_point = true
+		budget := diagnostic.Budget{limit = 36}
+		graph.budget = &budget
+		graph_prepare(&graph, platform.Environment{graph_test_environment}, "/libs", path, nil)
+		if !graph.tool_failure {graph_load(&graph, ".odin", Build_Config{"windows", "amd64"}, true)}
+		if !testing.expect(t, !graph.tool_failure && !graph_retained_has_error(&graph)) {
+			graph_free(&graph)
+			return
+		}
+		result, error := graph_retained_program(&graph, default_check_description(), context.allocator)
+		testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
+		testing.expect_value(t, result.obligation_kind, "Typeid_Default")
+		graph_free(&graph)
+	}
+}
+
+@(test)
 graph_retained_program_forwards_intrinsics_profile :: proc(t: ^testing.T) {
 	description := default_check_description()
 	description.feature_overrides = "-sse2,+avx"
@@ -1484,6 +1505,7 @@ graph_retained_test_list :: proc(path: string, entries: []platform.Directory_Ent
 	   path != "/retained-signatures" && path != "/retained-bodies" && path != "/retained-body-census" &&
 	   path != "/retained-stack-obligation" && path != "/retained-loop-obligation" &&
 	   path != "/retained-loop-signed" && path != "/retained-loop-nonzero" && path != "/retained-loop-reverse" &&
+	   path != "/retained-typeid-default" && path != "/retained-typeid-default-wrapped" &&
 	   path != "/retained-body-file-policy" && path != "/retained-body-nested-policy" && path != "/retained-shadow" &&
 	   path != "/retained-conditional-shadow" && path != "/retained-using" && path != "/retained-foreign-when" &&
 	   path != "/retained-generic" && path != "/retained-metadata" && path != "/retained-policy" && path != "/retained-asm" && path != "/retained-panic" &&
@@ -3429,6 +3451,12 @@ graph_retained_test_read :: proc(path: string, output: []u8) -> (int, platform.F
 		text = "package p\nf :: proc() { x: u8; for x >= 1 { break } }\n"
 	case "/retained-loop-obligation/b.odin", "/retained-loop-signed/b.odin",
 	     "/retained-loop-nonzero/b.odin", "/retained-loop-reverse/b.odin":
+		text = "package p\n"
+	case "/retained-typeid-default/a.odin":
+		text = "package p\nf :: proc(p: typeid = nil) {}\n"
+	case "/retained-typeid-default-wrapped/a.odin":
+		text = "package p\nf :: proc(p: (typeid) = (nil)) {}\n"
+	case "/retained-typeid-default/b.odin", "/retained-typeid-default-wrapped/b.odin":
 		text = "package p\n"
 	case "/retained-body-census/a.odin":
 		text = "package p\nfirst :: proc() { #assert(false); unknown() }\ndiagnostic :: proc() { #assert(false) }\nclean :: proc() { x := struct {}{}; _ = x }\nsecond :: proc() { x :: []any{}; _ = x }\n"

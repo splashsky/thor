@@ -648,6 +648,11 @@ retained_proc_part_add :: proc(input: Retained_Check_Input, params, results: Sco
 	default_value := Retained_Operand{}
 	default_is_nil := false
 	if part_info.default_node != 0 {
+		if !result {
+			if obligation_error := retained_program_typeid_default(input, value_type, part_info.type_node); obligation_error != .None {
+				return obligation_error
+			}
+		}
 		if part_info.type_node == 0 {
 			if inferred_default.type != value_type || inferred_default.mode == .Invalid {return .Invalid_Value}
 			default_value = inferred_default

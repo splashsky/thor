@@ -713,6 +713,11 @@ retained_prove_generic_procedure :: proc(input: Retained_Check_Input, owner: Sym
 		}
 		if type_error != .None && type_error != .Uncovered_Construct && type_error != .Unresolved {return false, type_error}
 		if info.default_node != 0 {
+			if type_error == .None {
+				if obligation_error := retained_program_typeid_default(definition, type, info.type_node); obligation_error != .None {
+					return false, obligation_error
+				}
+			}
 			independent, independent_error := retained_generic_default_independent(definition, info.default_node, &header)
 			if independent_error != .None {return false, independent_error}
 			if !independent {return false, .None}
