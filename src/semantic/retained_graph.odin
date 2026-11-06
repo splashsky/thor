@@ -82,6 +82,31 @@ Retained_Body_Census :: struct {
 }
 
 @(private="package")
+Retained_Program_Obligation :: struct {
+	kind: string,
+	span: source.Span,
+	node_kind: syntax.Kind,
+	origin: Retained_Uncovered_Origin,
+}
+
+@(private="package", require_results)
+retained_program_record_obligation :: proc(checker: Retained_Checker, kind: string, span: source.Span, node_kind: syntax.Kind, origin := #caller_location) -> Error {
+	if checker == nil {return .Invalid_Value}
+	data := (^Retained_Checker_Data)(checker)
+	if !data.program_obligations_enabled {return .None}
+	if kind == "" || span.file == 0 || span.end < span.start || node_kind == .Invalid {return .Invalid_Value}
+	for obligation in data.program_obligations {
+		if obligation.kind == kind && obligation.span == span {return .None}
+	}
+	if len(data.program_obligations) == max(int) ||
+	   reserve(&data.program_obligations, len(data.program_obligations) + 1) != nil {return .Allocation_Failed}
+	append(&data.program_obligations, Retained_Program_Obligation{
+		kind, span, node_kind, {origin.file_path, origin.procedure, origin.line},
+	})
+	return .None
+}
+
+@(private="package")
 Retained_Program_File_State :: struct {
 	scope: Scope_ID,
 	declarations: []Collected_Declaration,
@@ -263,6 +288,9 @@ retained_check_program :: proc(input: Retained_Program_Input) -> (Retained_Progr
 	checker, checker_error := create_retained_checker(artifact, input.scratch)
 	if checker_error != .None {return {}, checker_error}
 	defer destroy_retained_checker(&checker)
+	checker_data := (^Retained_Checker_Data)(checker)
+	checker_data.program_obligations = make([dynamic]Retained_Program_Obligation, 0, 0, input.scratch)
+	checker_data.program_obligations_enabled = true
 	universe, universe_error := artifact_scope(artifact, 0, .Universe)
 	if universe_error != .None {return {}, universe_error}
 	if error := retained_initialize_universe(checker, universe, input.description, input.options, input.universe_metadata); error != .None {

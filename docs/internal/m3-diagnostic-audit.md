@@ -14,7 +14,7 @@ Locations refer to the selected upstream source tree.
 
 | Check | Upstream location | Retained status |
 |---|---|---|
-| Large nonstatic, nonparameter local/result stack extent, strictly greater than 256 KiB | `checker.cpp:844-867` | Unmodeled; the final barrier currently prevents false completion. Scope vetting and loop/switch reference bindings affect whether the warning is emitted. |
+| Large nonstatic, nonparameter local/result stack extent, strictly greater than 256 KiB | `checker.cpp:844-867` | Ordinary local declarations record `Stack_Size`; results and loop/switch bindings remain unaudited. The final barrier still applies. Scope vetting and loop/switch reference bindings affect whether the warning is emitted. |
 | Unused variables/imports/procedures and shadowing | `checker.cpp:772-923` | Partial fail-closed handling: `retained_block_local_options_known` rejects active vet/style options for several body constructs; full scope usage is not established. |
 | Deprecated and custom-warning entity use | `checker.cpp:2269-2277` | Unaudited; attribute handling and use-site coverage both require proof. |
 | Disabled `@(init)` procedure warning | `checker.cpp:3218-3257` | Unaudited; do not assume the separately modeled disable-init/fini policy covers this warning. |

@@ -11,6 +11,7 @@ Retained_Generic_Checkpoint :: struct {
 	nested_procedures, generic_parameters, used_definitions, resolved_entities, parameter_defaults, type_cycles, require_results_types, inline_policies, deferred_procedures, procedure_links, procedure_instrumentation, procedure_optimizations, thread_local_variables: int,
 	caller_expressions, type_path_frames: int,
 	procedure_cold, entry_point_uses: int,
+	program_obligations: int,
 }
 
 @(private="package", require_results)
@@ -31,6 +32,7 @@ retained_generic_checkpoint :: proc(checker: Retained_Checker) -> Retained_Gener
 		len(data.used_definitions), len(data.resolved_entities), len(data.parameter_defaults), len(data.type_cycles), len(data.require_results_types), len(data.inline_policies), len(data.deferred_procedures), len(data.procedure_links), len(data.procedure_instrumentation), len(data.procedure_optimizations), len(data.thread_local_variables),
 		len(data.caller_expressions), len(data.type_path_frames),
 		len(data.procedure_cold), len(data.entry_point_uses),
+		len(data.program_obligations),
 	}
 }
 
@@ -75,6 +77,7 @@ retained_generic_rollback :: proc(checker: Retained_Checker, saved: Retained_Gen
 	resize(&data.procedure_optimizations, saved.procedure_optimizations)
 	resize(&data.procedure_cold, saved.procedure_cold)
 	resize(&data.entry_point_uses, saved.entry_point_uses)
+	resize(&data.program_obligations, saved.program_obligations)
 	resize(&data.thread_local_variables, saved.thread_local_variables)
 	resize(&artifact.scopes, saved.scopes)
 	resize(&artifact.symbols, saved.symbols)

@@ -58,6 +58,8 @@ Retained_Checker_Data :: struct {
 	type_cycles: [dynamic]Retained_Type_Cycle,
 	type_path_frames: [dynamic]Retained_Type_Path_Frame,
 	entry_point_uses: [dynamic]source.Span,
+	program_obligations: [dynamic]Retained_Program_Obligation,
+	program_obligations_enabled: bool,
 }
 
 @(require_results)
@@ -157,6 +159,7 @@ destroy_retained_checker :: proc(checker: ^Retained_Checker) {
 	delete(data.procedure_instrumentation)
 	delete(data.procedure_optimizations)
 	delete(data.procedure_cold)
+	delete(data.program_obligations)
 	delete(data.thread_local_variables)
 	for cycle in data.type_cycles {delete(cycle.path, data.allocator)}
 	delete(data.type_cycles)

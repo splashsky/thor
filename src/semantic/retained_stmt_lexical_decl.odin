@@ -19,7 +19,17 @@ retained_stmt_record_local_storage :: proc(input: Retained_Check_Input, symbol: 
 	if artifact.symbols[int(symbol) - 1].kind != .Variable {return .Invalid_Kind}
 	artifact.symbols[int(symbol) - 1].static_storage = storage.is_static || storage.thread_local != .None
 	artifact.symbols[int(symbol) - 1].readonly_storage = storage.readonly && storage.is_static
-	return retained_record_thread_local(input.checker, symbol, storage.thread_local)
+	if error := retained_record_thread_local(input.checker, symbol, storage.thread_local); error != .None {return error}
+	if data.program_obligations_enabled && !storage.is_static && storage.thread_local == .None {
+		entry := artifact.symbols[int(symbol) - 1]
+		size, _, extent_error := retained_type_extent(data.artifact, entry.type, input.description)
+		if extent_error == .Invalid_Kind || extent_error == .Unresolved || extent_error == .Uncovered_Construct ||
+		   extent_error == .None && size > 1 << 18 {
+			return retained_program_record_obligation(input.checker, "Stack_Size", entry.span, .Name)
+		}
+		if extent_error != .None {return extent_error}
+	}
+	return .None
 }
 
 @(private="package", require_results)

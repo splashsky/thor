@@ -5523,6 +5523,18 @@ Cancellation is between calls. It
 propagates allocation and invalid-input failures rather than authorizing a
 source rejection.
 
+The program checker owns a private obligation ledger for the lifetime of the
+call. Each recorded item retains a static kind name, the original source span,
+syntax kind, and the Thor recording procedure's static origin. Repeated records
+at the same kind and span are idempotent. Temporary generic checkpoints restore
+the recorded prefix on rollback, and speculative checker forks do not share
+the ledger. Ordinary nonstatic, non-thread-local body variables record a
+stack-size obligation when their target-explicit extent is greater than 262144
+bytes or the extent cannot be established. Other scope-usage obligations remain
+separate. Ledger allocation uses the supplied scratch allocator and failure
+propagates; no source or syntax storage is retained. The final barrier remains
+in force and the current result does not publish the ledger.
+
 Collection defers conditional and file-level expression checking and retains
 an authenticated inventory of supported foreign blocks, members, conditionals
 and recognized foreign imports. Other uncovered collection events remain

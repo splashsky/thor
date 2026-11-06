@@ -13,6 +13,62 @@ retained_program_stage_wire_values :: proc(t: ^testing.T) {
 	testing.expect_value(t, u8(Retained_Program_Stage.Completeness), u8(9))
 }
 
+@(test)
+retained_program_obligations_preserve_sites_and_rollback :: proc(t: ^testing.T) {
+	artifact, artifact_error := create_artifact(context.allocator)
+	if !testing.expect_value(t, artifact_error, Error.None) {return}
+	defer destroy_artifact(&artifact)
+	checker, checker_error := create_retained_checker(artifact, context.allocator)
+	if !testing.expect_value(t, checker_error, Error.None) {return}
+	defer destroy_retained_checker(&checker)
+	data := (^Retained_Checker_Data)(checker)
+	data.program_obligations = make([dynamic]Retained_Program_Obligation, 0, 0, context.allocator)
+	data.program_obligations_enabled = true
+	first := source.Span{1, 4, 5}
+	if !testing.expect_value(t, retained_program_record_obligation(checker, "Stack_Size", first, .Name), Error.None) {return}
+	saved := retained_generic_checkpoint(checker)
+	if !testing.expect_value(t, retained_program_record_obligation(checker, "Unsigned_Loop", {1, 8, 10}, .Binary_Expression), Error.None) {return}
+	if !testing.expect_value(t, len(data.program_obligations), 2) {return}
+	testing.expect_value(t, data.program_obligations[0].kind, "Stack_Size")
+	testing.expect_value(t, data.program_obligations[0].span, first)
+	testing.expect_value(t, data.program_obligations[0].node_kind, syntax.Kind.Name)
+	testing.expect(t, data.program_obligations[0].origin.procedure != "")
+	retained_generic_rollback(checker, saved)
+	testing.expect_value(t, len(data.program_obligations), 1)
+}
+
+@(test)
+retained_program_stack_obligation_uses_target_extent_and_storage :: proc(t: ^testing.T) {
+	artifact, artifact_error := create_artifact(context.allocator)
+	if !testing.expect_value(t, artifact_error, Error.None) {return}
+	defer destroy_artifact(&artifact)
+	checker, checker_error := create_retained_checker(artifact, context.allocator)
+	if !testing.expect_value(t, checker_error, Error.None) {return}
+	defer destroy_retained_checker(&checker)
+	data := (^Retained_Checker_Data)(checker)
+	data.program_obligations = make([dynamic]Retained_Program_Obligation, 0, 0, context.allocator)
+	data.program_obligations_enabled = true
+	universe, _ := artifact_scope(artifact, 0, .Universe)
+	scope, _ := artifact_scope(artifact, universe, .Block)
+	byte_type, _ := retained_typed_basic(artifact, .U8)
+	threshold, _ := artifact_array(artifact, byte_type, 262144)
+	large, _ := artifact_array(artifact, byte_type, 262145)
+	input := Retained_Check_Input{checker = checker, description = target.windows_amd64()}
+	for example in ([?]struct {name: string, span: source.Span, type: Type_ID, static: bool, want: int}{
+		{"small", {1, 0, 5}, threshold, false, 0},
+		{"static", {1, 6, 12}, large, true, 0},
+		{"large", {1, 13, 18}, large, false, 1},
+	}) {
+		symbol, symbol_error := artifact_symbol(artifact, example.name, scope, .Variable, example.type, false, example.span)
+		if !testing.expect_value(t, symbol_error, Error.None) {return}
+		if !testing.expect_value(t, retained_stmt_record_local_storage(input, symbol, {is_static = example.static}), Error.None) {return}
+		testing.expect_value(t, len(data.program_obligations), example.want)
+	}
+	if !testing.expect_value(t, len(data.program_obligations), 1) {return}
+	testing.expect_value(t, data.program_obligations[0].kind, "Stack_Size")
+	testing.expect_value(t, data.program_obligations[0].span, source.Span{1, 13, 18})
+}
+
 @(private="package")
 retained_program_test_file_read :: proc(user_data: rawptr, file: source.File_ID, path: string, mode: Retained_File_Read_Mode, contents, resolved_path: []u8) -> (Retained_File_Read_Result, Error) {
 	called := (^bool)(user_data)
