@@ -3749,6 +3749,12 @@ Runtime slicing of these types returns a value; arrays must be addressable or
 accessed through a pointer. Successful known bounds must be nonnegative,
 ordered, and within a fixed array where applicable. Other runtime slice forms
 fail closed.
+Two-coordinate matrix indexing accepts a value or variable matrix, including
+a pointer to a matrix, when its type and both integer coordinates are proven.
+Known coordinates must be within their respective dimensions. An indirect or
+variable base yields a variable operand; other bases yield a value. This does
+not establish writable-origin evidence, and invalid or unsupported bases and
+coordinates remain uncovered.
 A proven multi-pointer, or pointer to one, retains its multi-pointer type when
 the upper bound is omitted; with an upper bound it produces a slice of the
 element type. Unrepresented bounds remain uncovered.
