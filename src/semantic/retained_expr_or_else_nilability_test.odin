@@ -9,14 +9,15 @@ import "core:testing"
 // Reference: m3cross_or_else_nilable and m3cross_or_else_non_nilable.
 @(test)
 retained_or_else_status_nilability :: proc(t: ^testing.T) {
-	for kind in 0..<11 {
+	for kind in 0..<12 {
 		for wrapped in ([2]bool{false, true}) {
 			f: Retained_Builtin_Test
 			if !retained_builtin_test_make(t, &f, "f()", .Identifier) {retained_builtin_test_destroy(&f); return}
 			syntax.destroy_tree(&f.tree)
 			source.destroy_snapshot(&f.snapshot)
 			text := "(f()) or_else x" if wrapped else "f() or_else x"
-			if kind >= 8 {text = "(f()) or_else _" if wrapped else "f() or_else _"}
+			if kind >= 8 && kind <= 10 {text = "(f()) or_else _" if wrapped else "f() or_else _"}
+			if kind == 11 && wrapped {text = "(f()) or_else (x)"}
 			f.snapshot, _ = source.create_snapshot(1, "input", text, context.allocator)
 			tokens := [?]syntax.Token{
 				{kind = .Identifier, span = {1, 0, 1}}, {kind = .Open_Paren, span = {1, 1, 2}},
@@ -48,8 +49,30 @@ retained_or_else_status_nilability :: proc(t: ^testing.T) {
 				{kind = .Operator, parent = 2, span = {1, 6, 13}, tokens = {5, 6}},
 				{kind = .Identifier_Expression, parent = 2, span = {1, 14, 15}, tokens = {6, 7}},
 			}
-			f.tree, _ = syntax.create_tree(f.snapshot, wrapped_tokens[:] if wrapped else tokens[:],
-			                                wrapped_nodes[:] if wrapped else nodes[:], context.allocator)
+			wrapped_type_tokens := [?]syntax.Token{
+				{kind = .Open_Paren, span = {1, 0, 1}}, {kind = .Identifier, span = {1, 1, 2}},
+				{kind = .Open_Paren, span = {1, 2, 3}}, {kind = .Close_Paren, span = {1, 3, 4}},
+				{kind = .Close_Paren, span = {1, 4, 5}}, {kind = .Kw_Or_Else, span = {1, 6, 13}},
+				{kind = .Open_Paren, span = {1, 14, 15}}, {kind = .Identifier, span = {1, 15, 16}},
+				{kind = .Close_Paren, span = {1, 16, 17}}, {kind = .EOF, span = {1, 17, 17}},
+			}
+			wrapped_type_nodes := [?]syntax.Node{
+				{kind = .File, span = {1, 0, 17}, tokens = {0, 10}},
+				{kind = .Or_Else_Expression, parent = 1, span = {1, 0, 17}, tokens = {0, 9}},
+				{kind = .Parenthesized_Expression, parent = 2, span = {1, 0, 5}, tokens = {0, 5}},
+				{kind = .Call_Expression, parent = 3, span = {1, 1, 4}, tokens = {1, 4}},
+				{kind = .Identifier_Expression, parent = 4, span = {1, 1, 2}, tokens = {1, 2}},
+				{kind = .Argument_List, parent = 4, span = {1, 2, 4}, tokens = {2, 4}},
+				{kind = .Operator, parent = 2, span = {1, 6, 13}, tokens = {5, 6}},
+				{kind = .Parenthesized_Expression, parent = 2, span = {1, 14, 17}, tokens = {6, 9}},
+				{kind = .Identifier_Expression, parent = 8, span = {1, 15, 16}, tokens = {7, 8}},
+			}
+			if kind == 11 && wrapped {
+				f.tree, _ = syntax.create_tree(f.snapshot, wrapped_type_tokens[:], wrapped_type_nodes[:], context.allocator)
+			} else {
+				f.tree, _ = syntax.create_tree(f.snapshot, wrapped_tokens[:] if wrapped else tokens[:],
+				                                wrapped_nodes[:] if wrapped else nodes[:], context.allocator)
+			}
 			universe, _ := artifact_scope(f.artifact, 0, .Universe)
 			f.scope, _ = artifact_scope(f.artifact, universe, .Package)
 			testing.expect_value(t, retained_initialize_universe(f.checker, universe, target.windows_amd64(), {}), Error.None)
@@ -65,7 +88,7 @@ retained_or_else_status_nilability :: proc(t: ^testing.T) {
 				fields, _ := artifact_scope(f.artifact, 0, .Block)
 				status, _ = retained_struct_type(f.artifact, fields)
 			case 4, 10: status = integer
-			case 6, 8, 9: status, _ = retained_typed_basic(f.artifact, .Bool)
+			case 6, 8, 9, 11: status, _ = retained_typed_basic(f.artifact, .Bool)
 			case 7: status = pointer
 			}
 			if kind != 4 && kind < 6 {
@@ -74,12 +97,16 @@ retained_or_else_status_nilability :: proc(t: ^testing.T) {
 			}
 			params, _ := artifact_scope(f.artifact, f.scope, .Block)
 			results, _ := artifact_scope(f.artifact, f.scope, .Block)
-			if kind < 4 || kind == 9 {testing.expect_value(t, retained_proc_add(f.artifact, params, results, true, "", integer, {}), Error.None)}
+			if kind < 4 || kind == 9 || kind == 11 {testing.expect_value(t, retained_proc_add(f.artifact, params, results, true, "", integer, {}), Error.None)}
 			testing.expect_value(t, retained_proc_add(f.artifact, params, results, true, "", status, {}), Error.None)
 			procedure, _ := retained_proc_type(f.artifact, params, results, "contextless")
 			data := (^Retained_Checker_Data)(f.checker)
 			_, _ = retained_universe_add(data, "f", .Variable, {mode = .Value, type = procedure})
-			_, _ = retained_universe_add(data, "x", .Variable, {mode = .Variable, type = integer})
+			if kind == 11 {
+				_, _ = retained_universe_add(data, "x", .Type_Name, {mode = .Type, type = integer})
+			} else {
+				_, _ = retained_universe_add(data, "x", .Variable, {mode = .Variable, type = integer})
+			}
 			messages: [2]diagnostic.Message
 			notes: [2]string
 			buffer: [1024]u8
@@ -116,7 +143,7 @@ retained_or_else_status_nilability :: proc(t: ^testing.T) {
 				_, no_sink_error := check_retained_expression(input, &report)
 				testing.expect_value(t, no_sink_error, Error.Uncovered_Construct)
 			}
-			if kind >= 8 && sink.message_count == expected_count {
+			if kind >= 8 && kind <= 10 && sink.message_count == expected_count {
 				index := 1 if kind == 10 else 0
 				if kind == 10 {
 					testing.expect_value(t, messages[0].primary, source.Span{1, 0, 5 if wrapped else 3})
@@ -125,6 +152,14 @@ retained_or_else_status_nilability :: proc(t: ^testing.T) {
 				}
 				testing.expect_value(t, messages[index].primary, source.Span{1, 14 if wrapped else 12, 15 if wrapped else 13})
 				testing.expect_value(t, messages[index].message, "'_' cannot be used as a value")
+			}
+			if kind == 11 && sink.message_count == 1 {
+				testing.expect_value(t, messages[0].primary, source.Span{1, 14 if wrapped else 12, 17 if wrapped else 13})
+				expected_message := "'(x)' is not an expression but a type" if wrapped else "'x' is not an expression but a type"
+				testing.expect_value(t, messages[0].message, expected_message)
+				input.diagnostics = nil
+				_, no_sink_error := check_retained_expression(input, &report)
+				testing.expect_value(t, no_sink_error, Error.Uncovered_Construct)
 			}
 			if kind == 4 {
 				limited := Retained_Diagnostic_Sink{messages = messages[:], text = buffer[:], error_limit = 1}

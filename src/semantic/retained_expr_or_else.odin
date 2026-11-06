@@ -69,6 +69,12 @@ retained_expr_or_else :: proc(input: Retained_Check_Input, report: ^Uncovered_Re
 		if retained_call_diagnostics_clean(input, diagnostic_start) {return retained_expr_uncovered(input, report)}
 		return {mode = .Invalid, provenance = {input.node, node.span}}, .None
 	}
+	if fallback.mode == .Type {
+		if diagnostic_error := retained_report_nonvalue(input, report, right, false); diagnostic_error != .None {
+			return {}, diagnostic_error
+		}
+		return {mode = .Invalid, provenance = {input.node, node.span}}, .None
+	}
 	if fallback.mode == .No_Value && fallback.diverges {
 		if result_type == 0 {
 			return {mode = .No_Value, provenance = {input.node, node.span}, optional_exit_statement = true}, .None

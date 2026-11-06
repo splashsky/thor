@@ -3047,6 +3047,13 @@ returns `Too_Small`.
 On failure the buffer may contain a partial prefix. This renderer does not check
 or resolve the expression; callers must separately establish its semantic facts.
 
+`retained_report_nonvalue` records the type-as-value or no-value-call finding
+for an expression whose caller has established that classification. It borrows
+the input tree, snapshot, expression node, sink and scratch only for the call;
+temporary text uses scratch and is released before return. A missing sink or
+unrenderable spelling remains uncovered; allocation, syntax and diagnostic
+failures propagate. Results are deterministic and cancellation is between calls.
+
 The implicit `context` operand uses the caller's explicit availability and
 enclosing procedure signature; unknown availability fails closed. Outside a
 procedure it records the reference error and returns an invalid operand. In a
@@ -3627,6 +3634,8 @@ Unresolved nilability remains uncovered. Diagnostic storage follows the
 retained checker's sink contract. An invalid fallback with a newly recorded
 error propagates an invalid result without additional fallback or no-value
 findings; an invalid fallback without such an error remains uncovered.
+An evaluated type fallback reports the reference type-as-value finding and
+produces an invalid result.
 For any status-only operand and a checked value
 fallback, the no-value finding is recorded at the left operand, consuming
 an error-budget slot. A union adds the reference type-assertion suggestion,

@@ -127,31 +127,9 @@ retained_check_optional_exit :: proc(input: Retained_Check_Input, report: ^Uncov
 			}
 			if !value.call_falls_through && !value.diverges {return retained_expr_uncovered(input, report)}
 		}
-		if input.diagnostics == nil {return retained_expr_uncovered(input, report)}
-		if child_node.span.end < child_node.span.start ||
-		   child_node.span.end - child_node.span.start > u64((max(int) - 64) / 2) {
-			return {}, .Invalid_Value
+		if diagnostic_error := retained_report_nonvalue(input, report, child, value.mode == .No_Value); diagnostic_error != .None {
+			return {}, diagnostic_error
 		}
-		buffer := make([]u8, int(child_node.span.end - child_node.span.start) * 2 + 64, input.scratch)
-		if buffer == nil {return {}, .Allocation_Failed}
-		defer delete(buffer, input.scratch)
-		spelling, spelling_error := retained_expression_diagnostic_text(input, child, buffer)
-		if spelling_error == .Invalid_Kind || spelling_error == .Too_Small {
-			return retained_expr_uncovered(input, report)
-		}
-		if spelling_error != .None {return {}, spelling_error}
-		suffix := "' is not an expression but a type"
-		if value.mode == .No_Value {suffix = "' call does not return a value and cannot be used as a value"}
-		if len(spelling) > max(int) - len(suffix) - 1 {return {}, .Too_Large}
-		message := make([]u8, 1 + len(spelling) + len(suffix), input.scratch)
-		if message == nil {return {}, .Allocation_Failed}
-		defer delete(message, input.scratch)
-		at := copy(message, "'")
-		at += copy(message[at:], spelling)
-		at += copy(message[at:], suffix)
-		if diagnostic_error := retained_record_diagnostic(input.diagnostics, diagnostic.Message{
-			code = "SEM010", severity = .Error, primary = child_node.span, message = string(message[:at]),
-		}); diagnostic_error != .None {return {}, diagnostic_error}
 		return {mode = .Invalid, provenance = {input.node, node.span}}, .None
 	}
 	resolution, resolution_error := retained_resolve_branch_target(
